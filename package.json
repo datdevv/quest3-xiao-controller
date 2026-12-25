@@ -1,0 +1,23 @@
+{
+  "name": "quest3-xiao-controller",
+  "version": "1.0.0",
+  "description": "Use Meta Quest 3 Touch Plus controllers on macOS/PC without the headset via Seeed Studio XIAO nRF52840 (Sense) — prebuilt firmware, 1-command flash/pair, JS/WebHID & Python SDKs, 3D case STLs & Web Bowling demo.",
+  "type": "module",
+  "main": "./sdk/js/quest3-xiao-sdk.js",
+  "exports": {
+    ".": "./sdk/js/quest3-xiao-sdk.js"
+  },
+  "keywords": [
+    "meta-quest-3",
+    "touch-plus",
+    "nrf52840",
+    "xiao-nrf52840",
+    "pulsar",
+    "x25519",
+    "webhid",
+    "gamepad",
+    "gyroscope",
+    "threejs"
+  ],
+  "license": "MIT"
+}
