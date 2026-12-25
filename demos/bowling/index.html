@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quest 3 × XIAO — Wii-Style Bowling 3D + Mannequin Calibration</title>
+  <title>Wii-Style Bowling 3D — Quest 3 × XIAO</title>
   <script type="importmap">
   {
     "imports": {
@@ -13,765 +13,435 @@
   </script>
   <style>
     :root {
-      --panel: rgba(11, 15, 25, 0.86);
-      --border: rgba(255, 255, 255, 0.13);
-      --accent: #ff6a2b;
-      --cyan: #2de2e6;
-      --ok: #30e8a1;
-      --warn: #ffca3a;
-      --text: #f3f6fc;
-      --muted: #8c9ab2;
+      --glass: rgba(255, 255, 255, 0.86);
+      --glass-border: rgba(255, 255, 255, 0.92);
+      --shadow: 0 10px 30px rgba(15, 35, 70, 0.16);
+      --blue: #0088ff;
+      --cyan: #00b8e6;
+      --coral: #ff5a2c;
+      --ok: #12b86a;
+      --ink: #172338;
+      --muted: #5d6f8a;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
-      background: #0a0e17; color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+      background: #dbeaf8; color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", system-ui, sans-serif;
     }
     #canvas-wrap { position: fixed; inset: 0; }
     canvas { display: block; width: 100%; height: 100%; }
 
+    /* Minimal Wii Sports Top Bar */
     .topbar {
-      position: fixed; top: 14px; left: 16px; right: 16px; z-index: 10;
-      display: flex; justify-content: space-between; align-items: flex-start; gap: 14px;
+      position: fixed; top: 14px; left: 16px; right: 16px; z-index: 12;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
       pointer-events: none;
     }
+
+    /* Compact Sunny Wii Scoreboard */
     .scorecard {
       pointer-events: auto;
-      background: var(--panel); backdrop-filter: blur(16px);
-      border: 1px solid var(--border); border-radius: 14px;
-      padding: 10px 14px; display: flex; align-items: center; gap: 8px;
-      box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+      background: var(--glass); backdrop-filter: blur(16px);
+      border: 1.5px solid var(--glass-border); border-radius: 16px;
+      padding: 7px 12px; display: flex; align-items: center; gap: 6px;
+      box-shadow: var(--shadow);
     }
-    .brand {
-      display: flex; flex-direction: column; padding-right: 10px;
-      border-right: 1px solid rgba(255,255,255,0.1);
-    }
-    .brand b { font-size: 14px; letter-spacing: 0.03em; color: var(--cyan); }
-    .brand span { font-family: ui-monospace, monospace; font-size: 10px; color: var(--muted); }
-    .frames { display: flex; gap: 4px; }
+    .frames { display: flex; gap: 3px; }
     .frame {
-      width: 44px; background: rgba(255,255,255,0.03);
-      border: 1px solid rgba(255,255,255,0.08); border-radius: 7px;
+      width: 40px; background: rgba(24, 52, 98, 0.05);
+      border: 1px solid rgba(24, 52, 98, 0.09); border-radius: 8px;
       overflow: hidden; text-align: center;
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
     }
-    .frame.active { border-color: var(--cyan); background: rgba(45, 226, 230, 0.12); }
-    .frame-num { font-size: 9px; color: var(--muted); padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
-    .frame-rolls { display: flex; justify-content: space-around; font-size: 11px; padding: 3px 2px; min-height: 19px; color: #dbe5f5; }
-    .frame-total { font-size: 12px; font-weight: 700; padding: 2px 0 3px; color: var(--ok); min-height: 19px; }
+    .frame.active {
+      border-color: var(--blue); background: rgba(0, 136, 255, 0.12);
+      box-shadow: 0 0 0 1px rgba(0, 136, 255, 0.25);
+    }
+    .frame-num {
+      font-size: 9px; font-weight: 700; color: var(--muted);
+      padding: 1px 0; border-bottom: 1px solid rgba(24, 52, 98, 0.08);
+    }
+    .frame.active .frame-num { color: var(--blue); }
+    .frame-rolls {
+      display: flex; justify-content: space-around; font-size: 11px; font-weight: 700;
+      padding: 2px 1px; min-height: 17px; color: var(--ink);
+    }
+    .frame-rolls .strike-mark { color: var(--coral); }
+    .frame-rolls .spare-mark { color: var(--blue); }
+    .frame-total {
+      font-size: 12px; font-weight: 800; padding: 1px 0 3px;
+      color: var(--blue); min-height: 18px;
+    }
     .total-box {
-      padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.1);
-      text-align: right; min-width: 62px;
+      padding-left: 10px; margin-left: 2px;
+      border-left: 1.5px solid rgba(24, 52, 98, 0.12);
+      text-align: center; min-width: 54px;
     }
-    .total-box small { display: block; font-size: 9.5px; color: var(--muted); letter-spacing: 0.08em; }
-    .total-box strong { font-family: ui-monospace, monospace; font-size: 24px; color: #fff; }
+    .total-box strong {
+      font-size: 26px; font-weight: 900; letter-spacing: -0.02em; color: var(--ink);
+      line-height: 1;
+    }
 
-    /* Right Motion Control Box */
-    .ctrl-box {
-      pointer-events: auto;
-      background: var(--panel); backdrop-filter: blur(18px);
-      border: 1px solid var(--border); border-radius: 16px;
-      padding: 12px 13px; width: 304px;
-      display: flex; flex-direction: column; gap: 8px;
-      box-shadow: 0 14px 40px rgba(0,0,0,0.5);
+    /* Ultra-Clean Top-Right 3-Pill Toolbar */
+    .toolbar-wrap { position: relative; pointer-events: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .toolbar { display: flex; gap: 7px; align-items: center; }
+    .pill {
+      appearance: none; border: 1.5px solid var(--glass-border); cursor: pointer;
+      background: var(--glass); backdrop-filter: blur(16px);
+      color: var(--ink); font-family: inherit; font-size: 12.5px; font-weight: 700;
+      height: 38px; padding: 0 13px; border-radius: 99px;
+      display: inline-flex; align-items: center; gap: 7px;
+      box-shadow: var(--shadow);
+      transition: transform 0.12s, background 0.15s, border-color 0.15s;
     }
-    .status-row {
+    .pill:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.96); }
+    .pill:active { transform: scale(0.96); }
+    .pill.icon { width: 38px; padding: 0; justify-content: center; font-size: 16px; }
+    .pill.primary {
+      background: linear-gradient(135deg, #00a8ff, #0070f3);
+      border-color: rgba(255,255,255,0.45); color: #fff;
+    }
+    .pill.ok {
+      background: rgba(235, 252, 244, 0.92); border-color: rgba(18, 184, 106, 0.55); color: #0a7a44;
+    }
+    .pill.pulse { animation: softPulse 1.8s infinite; }
+    @keyframes softPulse {
+      0%, 100% { box-shadow: 0 6px 20px rgba(0, 136, 255, 0.25); }
+      50% { box-shadow: 0 6px 26px rgba(0, 136, 255, 0.55); }
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
+    .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(18, 184, 106, 0.7); }
+
+    /* Collapsible Settings Popover (hidden by default!) */
+    .settings-pop {
+      display: none; flex-direction: column; gap: 7px;
+      width: 210px; padding: 11px;
+      background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(18px);
+      border: 1.5px solid #fff; border-radius: 16px; box-shadow: var(--shadow);
+    }
+    .settings-pop.open { display: flex; }
+    .opt-btn {
+      appearance: none; border: 1px solid rgba(24, 52, 98, 0.12); cursor: pointer;
+      background: rgba(24, 52, 98, 0.04); color: var(--ink);
+      padding: 8px 10px; border-radius: 10px; font-size: 12px; font-weight: 700;
       display: flex; justify-content: space-between; align-items: center;
-      font-family: ui-monospace, monospace; font-size: 11px;
+      font-family: inherit;
     }
-    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #647087; margin-right: 6px; }
-    .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-    .cal-pill {
-      font-family: ui-monospace, monospace; font-size: 10px; font-weight: 700;
-      padding: 2px 7px; border-radius: 99px;
-      background: rgba(255, 202, 58, 0.16); color: var(--warn);
-      border: 1px solid rgba(255, 202, 58, 0.35);
-    }
-    .cal-pill.ok {
-      background: rgba(48, 232, 161, 0.16); color: var(--ok);
-      border-color: rgba(48, 232, 161, 0.4);
-    }
-    .btn-row { display: flex; gap: 6px; }
-    button.btn {
-      flex: 1; appearance: none; border: none; cursor: pointer;
-      padding: 7px 9px; border-radius: 9px; font-size: 11.5px; font-weight: 600;
-      font-family: inherit; color: #fff;
-      background: linear-gradient(135deg, #00b8d9, #0077ff);
-      box-shadow: 0 4px 14px rgba(0, 140, 255, 0.28);
-      transition: filter 0.12s, transform 0.1s;
-    }
-    button.btn.sec {
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
-      box-shadow: none; color: #dce4f2;
-    }
-    button.btn.warn {
-      background: linear-gradient(135deg, #ff7a2f, #e8451e);
-      box-shadow: 0 4px 14px rgba(255, 106, 43, 0.32);
-    }
-    button.btn.on { background: rgba(48, 232, 161, 0.22); border: 1px solid var(--ok); color: #fff; box-shadow: none; }
-    button.btn:hover { filter: brightness(1.1); }
-    button.btn:active { transform: scale(0.98); }
+    .opt-btn:hover { background: rgba(0, 136, 255, 0.09); border-color: rgba(0, 136, 255, 0.35); }
+    .opt-btn span { color: var(--blue); }
+    .opt-btn.on { background: rgba(18, 184, 106, 0.14); border-color: rgba(18, 184, 106, 0.45); }
+    .opt-btn.on span { color: var(--ok); }
 
-    /* Live Wii Arm Pendulum & Wrist Spin Canvas */
-    .wii-viz {
-      background: rgba(5, 8, 14, 0.72);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px; padding: 7px;
-      display: flex; flex-direction: column; gap: 6px;
+    /* Visual-Only Circular Wii Swing Dial (bottom-right, fades out during roll!) */
+    .dial-wrap {
+      position: fixed; right: 20px; bottom: 20px; z-index: 10;
+      width: 124px; height: 124px; border-radius: 50%;
+      background: var(--glass); backdrop-filter: blur(14px);
+      border: 2px solid #fff; box-shadow: var(--shadow);
+      pointer-events: none; transition: opacity 0.22s, transform 0.22s;
     }
-    #swing-canvas { width: 100%; height: 120px; display: block; border-radius: 8px; }
-    .wii-phase {
-      text-align: center; font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 700;
-      padding: 5px 7px; border-radius: 7px;
-      background: rgba(255,255,255,0.05); color: var(--cyan);
-    }
-    .wii-phase.grab { background: rgba(255, 106, 43, 0.22); color: #ffb38a; }
-    .wii-phase.sweet { background: rgba(48, 232, 161, 0.22); color: var(--ok); }
+    .dial-wrap.hidden { opacity: 0; transform: scale(0.85); }
+    #swing-dial { width: 120px; height: 120px; display: block; }
 
-    .twist-wrap { display: flex; flex-direction: column; gap: 4px; }
-    .twist-head { display: flex; justify-content: space-between; font-family: ui-monospace, monospace; font-size: 10px; color: var(--muted); }
-    .twist-bar { position: relative; height: 8px; border-radius: 99px; background: rgba(255,255,255,0.09); }
-    .twist-mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: rgba(255,255,255,0.35); transform: translateX(-50%); }
-    .twist-dot {
-      position: absolute; top: 50%; left: 50%; width: 14px; height: 14px; border-radius: 50%;
-      background: var(--accent); border: 2px solid #fff;
-      transform: translate(-50%, -50%); box-shadow: 0 0 10px var(--accent);
-    }
-
-    /* Guided 3D Mannequin Calibration Card (bottom center, never blocks the mannequin!) */
-    .cal-wizard {
-      position: fixed; left: 50%; bottom: 22px; z-index: 25;
+    /* Ultra-Minimal Calibration Pill (bottom-center ONLY during 2-pose calibration!) */
+    .cal-bar {
+      position: fixed; left: 50%; bottom: 24px; z-index: 25;
       transform: translateX(-50%) translateY(20px);
       opacity: 0; pointer-events: none;
-      width: min(560px, calc(100vw - 32px));
-      background: rgba(10, 15, 27, 0.93); backdrop-filter: blur(20px);
-      border: 1.5px solid rgba(45, 226, 230, 0.55); border-radius: 18px;
-      padding: 16px 18px;
-      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65), 0 0 26px rgba(45, 226, 230, 0.16);
-      transition: all 0.22s ease;
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(20px);
+      border: 2px solid var(--blue); border-radius: 99px;
+      padding: 8px 10px 8px 18px;
+      box-shadow: 0 18px 46px rgba(10, 40, 95, 0.24);
+      transition: all 0.22s cubic-bezier(0.2, 0.9, 0.25, 1.15);
     }
-    .cal-wizard.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
-    .cal-steps { display: flex; gap: 6px; margin-bottom: 10px; }
-    .cal-step-pill {
-      flex: 1; text-align: center; padding: 4px 6px; border-radius: 7px;
-      font-family: ui-monospace, monospace; font-size: 10.5px; font-weight: 700;
-      background: rgba(255,255,255,0.05); color: var(--muted);
-      border: 1px solid rgba(255,255,255,0.08);
+    .cal-bar.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+    .cal-dots { display: flex; gap: 5px; }
+    .cal-dots i {
+      display: block; width: 9px; height: 9px; border-radius: 50%;
+      background: rgba(24, 52, 98, 0.16); transition: all 0.2s;
     }
-    .cal-step-pill.active { background: rgba(45, 226, 230, 0.2); color: #fff; border-color: var(--cyan); }
-    .cal-step-pill.done { background: rgba(48, 232, 161, 0.18); color: var(--ok); border-color: rgba(48, 232, 161, 0.45); }
-    .cal-wizard h3 { font-size: 16px; margin-bottom: 5px; color: #fff; }
-    .cal-wizard p { font-size: 13px; line-height: 1.45; color: #c7d4ea; margin-bottom: 10px; }
-    .cal-wizard p b { color: var(--cyan); }
-    .cal-live {
-      display: flex; justify-content: space-between; align-items: center;
-      font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted);
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 9px; padding: 6px 10px; margin-bottom: 10px;
+    .cal-dots i.active { background: var(--blue); transform: scale(1.25); }
+    .cal-dots i.done { background: var(--ok); }
+    .cal-label { font-size: 14px; font-weight: 800; color: var(--ink); white-space: nowrap; }
+    .cal-label small { font-weight: 700; color: var(--coral); margin-left: 6px; }
+    .cal-go {
+      appearance: none; border: none; cursor: pointer;
+      background: linear-gradient(135deg, #00a8ff, #0070f3); color: #fff;
+      font-family: inherit; font-size: 13px; font-weight: 800;
+      padding: 9px 16px; border-radius: 99px;
+      box-shadow: 0 4px 14px rgba(0, 120, 255, 0.32);
     }
-    .cal-live strong { color: #fff; }
-    .cal-err {
-      font-size: 12px; color: #ffb38a; background: rgba(255, 106, 43, 0.18);
-      border: 1px solid rgba(255, 106, 43, 0.4); border-radius: 8px;
-      padding: 6px 10px; margin-bottom: 10px; display: none;
+    .cal-x {
+      appearance: none; border: none; cursor: pointer;
+      background: rgba(24, 52, 98, 0.08); color: var(--muted);
+      width: 32px; height: 32px; border-radius: 50%; font-size: 15px; font-weight: 800;
     }
-    .cal-err.show { display: block; }
 
-    .banner {
-      position: fixed; left: 50%; top: 34%; z-index: 20;
-      transform: translate(-50%, -50%) scale(0.75);
+    /* Iconic Wii Sports Callout Splashes */
+    .splash {
+      position: fixed; left: 50%; top: 38%; z-index: 20;
+      transform: translate(-50%, -50%) scale(0.55);
       opacity: 0; pointer-events: none; text-align: center;
-      transition: all 0.26s cubic-bezier(0.2, 0.9, 0.25, 1.2);
+      transition: all 0.28s cubic-bezier(0.18, 0.95, 0.24, 1.25);
     }
-    .banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-    .banner h2 {
-      font-size: 62px; font-weight: 900; letter-spacing: 0.04em;
-      background: linear-gradient(180deg, #fff 10%, #2de2e6 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      filter: drop-shadow(0 8px 24px rgba(45, 226, 230, 0.55));
+    .splash.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .splash h2 {
+      font-size: 76px; font-weight: 900; letter-spacing: 0.03em; line-height: 1;
+      color: #fff;
+      -webkit-text-stroke: 3px #0070f3;
+      text-shadow: 0 10px 28px rgba(0, 80, 190, 0.35);
     }
-    .banner.strike h2 {
-      background: linear-gradient(180deg, #fff 5%, #ff8833 100%);
-      -webkit-background-clip: text; background-clip: text;
-      filter: drop-shadow(0 8px 28px rgba(255, 106, 43, 0.65));
+    .splash.hot h2 {
+      -webkit-text-stroke: 3px #e8451e;
+      text-shadow: 0 10px 30px rgba(232, 69, 30, 0.42);
     }
-    .banner p {
-      font-family: ui-monospace, monospace; font-size: 14px; color: #e2ecfc;
-      background: rgba(9, 12, 20, 0.86); padding: 6px 14px; border-radius: 99px;
-      border: 1px solid rgba(255,255,255,0.18); display: inline-block; margin-top: 4px;
+    .splash.mute h2 {
+      font-size: 56px;
+      -webkit-text-stroke: 2.5px #475569;
+      text-shadow: 0 8px 20px rgba(30, 41, 59, 0.28);
+    }
+    .splash span {
+      display: inline-block; margin-top: 8px;
+      background: rgba(255, 255, 255, 0.92); color: var(--ink);
+      font-size: 15px; font-weight: 800; padding: 5px 16px; border-radius: 99px;
+      box-shadow: 0 6px 18px rgba(15, 35, 70, 0.16);
     }
 
-    .footer {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: var(--panel); backdrop-filter: blur(14px);
-      border: 1px solid var(--border); border-radius: 12px;
-      padding: 8px 15px;
-      font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px; color: var(--muted);
-      display: flex; gap: 14px; align-items: center; white-space: nowrap;
-      transition: opacity 0.2s;
+    /* Tiny speed badge that pops briefly on release */
+    .speed-chip {
+      position: fixed; left: 50%; bottom: 26px; z-index: 11;
+      transform: translateX(-50%) translateY(10px);
+      opacity: 0; pointer-events: none;
+      background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(12px);
+      border: 1.5px solid #fff; border-radius: 99px;
+      padding: 6px 15px; font-size: 13px; font-weight: 800; color: var(--ink);
+      box-shadow: var(--shadow); transition: all 0.2s;
     }
-    .footer.hidden { opacity: 0; pointer-events: none; }
-    .footer b { color: var(--text); }
+    .speed-chip.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
   <div id="canvas-wrap"></div>
 
+  <!-- Minimal Wii Sports Top Bar -->
   <div class="topbar">
     <div class="scorecard">
-      <div class="brand">
-        <b>🎳 WII BOWLING 3D</b>
-        <span>Quest 3 × XIAO · Mannequin</span>
-      </div>
       <div class="frames" id="frames"></div>
-      <div class="total-box">
-        <small>SCORE</small>
-        <strong id="total-score">0</strong>
-      </div>
+      <div class="total-box"><strong id="total-score">0</strong></div>
     </div>
 
-    <div class="ctrl-box">
-      <div class="status-row">
-        <span><span class="dot" id="pad-dot"></span><span id="pad-txt">Manette: en attente</span></span>
-        <span class="cal-pill" id="cal-pill">À calibrer</span>
+    <div class="toolbar-wrap">
+      <div class="toolbar">
+        <button class="pill primary pulse" id="btn-gyro"><span class="dot" id="gyro-dot"></span><span id="gyro-lbl">Gyro Quest 3</span></button>
+        <button class="pill icon" id="btn-cal" title="Calibrer le mannequin">🎯</button>
+        <button class="pill icon" id="btn-gear" title="Options">⚙️</button>
       </div>
-      <div class="status-row" style="font-size:10px; color:var(--muted);">
-        <span id="gyro-hz" style="color:var(--cyan)">Gyro: OFF</span>
-        <span id="live-deg">Bras: --° · Poignet: --°</span>
-      </div>
-      <div class="btn-row">
-        <button class="btn" id="btn-gyro">Activer Gyro Quest 3</button>
-        <button class="btn warn" id="btn-calibrate" style="flex:0 0 auto">🎯 Calibrer</button>
-      </div>
-      <div class="btn-row">
-        <button class="btn sec" id="btn-view">Vue: Wii 3e</button>
-        <button class="btn sec" id="btn-hand">Main: Droite</button>
-        <button class="btn sec" id="btn-bumpers">Bumpers</button>
-      </div>
-
-      <!-- Live Wii Side-View Pendulum Visualizer -->
-      <div class="wii-viz">
-        <canvas id="swing-canvas" width="272" height="120"></canvas>
-        <div class="wii-phase" id="wii-phase">1. Active le Gyro · 2. Clique 🎯 Calibrer</div>
-      </div>
-
-      <!-- Wrist Twist / Hook Gauge -->
-      <div class="twist-wrap">
-        <div class="twist-head">
-          <span>↶ Hook Gauche</span>
-          <span id="twist-val" style="color:var(--text)">Droit (0°)</span>
-          <span>Hook Droite ↷</span>
-        </div>
-        <div class="twist-bar">
-          <div class="twist-mid"></div>
-          <div class="twist-dot" id="twist-dot"></div>
-        </div>
-      </div>
-
-      <div class="status-row" style="color:var(--muted); font-size:10px;">
-        <span id="last-throw">Prêt — Regarde le mannequin et lance avec R2 !</span>
-        <button class="btn sec" id="btn-reset" style="flex:0 0 auto; padding:3px 7px; font-size:10px;">Reset</button>
+      <div class="settings-pop" id="settings-pop">
+        <button class="opt-btn" id="opt-view">Vue <span id="val-view">Wii 3e</span></button>
+        <button class="opt-btn" id="opt-hand">Main <span id="val-hand">Droite</span></button>
+        <button class="opt-btn" id="opt-ball">Boule <span id="val-ball">Bleu Wii</span></button>
+        <button class="opt-btn" id="opt-bumpers">Bumpers <span id="val-bumpers">OFF</span></button>
+        <button class="opt-btn" id="opt-reset">Nouvelle partie <span>↺</span></button>
       </div>
     </div>
   </div>
 
-  <!-- Guided 3D Mannequin Calibration Wizard -->
-  <div class="cal-wizard" id="cal-wizard">
-    <div class="cal-steps">
-      <div class="cal-step-pill" id="pill-1">1. Bras devant</div>
-      <div class="cal-step-pill" id="pill-2">2. Bras en bas</div>
-      <div class="cal-step-pill" id="pill-3">3. Vérif live</div>
-    </div>
-    <h3 id="cal-title">Étape 1 / 2 — Tends le bras droit devant toi</h3>
-    <p id="cal-desc">Prends ta <b>manette droite Quest 3</b>, tends le bras <b>horizontalement devant toi</b> (comme le bras holographique bleu sur le mannequin) et appuie sur <b>A</b>.</p>
-    <div class="cal-live">
-      <span>Angle détecté : <strong id="cal-live-pitch">--°</strong></span>
-      <span>Poignet : <strong id="cal-live-roll">--°</strong></span>
-      <span>Élan : <strong id="cal-live-dps">0°/s</strong></span>
-    </div>
-    <div class="cal-err" id="cal-err"></div>
-    <div class="btn-row">
-      <button class="btn" id="cal-primary">Capturer Pose 1 (ou bouton A)</button>
-      <button class="btn sec" id="cal-retry" style="flex:0 0 auto; display:none;">Recommencer</button>
-      <button class="btn sec" id="cal-close" style="flex:0 0 auto">Fermer</button>
-    </div>
+  <!-- Visual-Only Circular Wii Swing & Hook Dial -->
+  <div class="dial-wrap" id="dial-wrap">
+    <canvas id="swing-dial" width="240" height="240"></canvas>
   </div>
 
-  <div class="banner" id="banner">
-    <h2 id="banner-title">STRIKE!</h2>
-    <p id="banner-sub">10 quilles</p>
+  <!-- Minimal 2-Pose Calibration Pill -->
+  <div class="cal-bar" id="cal-bar">
+    <div class="cal-dots"><i id="cd-1"></i><i id="cd-2"></i><i id="cd-3"></i></div>
+    <div class="cal-label" id="cal-label">Bras devant · [A]</div>
+    <button class="cal-go" id="cal-go">OK (A)</button>
+    <button class="cal-x" id="cal-x" title="Fermer">✕</button>
   </div>
 
-  <div class="footer" id="footer">
-    <span><b>Stick L</b> Position</span>
-    <span><b>X / Y ou L1 / L2</b> Angle</span>
-    <span><b>Maintenir R2 + Balancer + Relâcher</b> Lancer Wii</span>
-    <span><b>Poignet ↶↷</b> Effet Hook</span>
-    <span><b>A</b> Recentrer</span>
+  <!-- Brief Speed / Hook Chip after release -->
+  <div class="speed-chip" id="speed-chip">38 km/h</div>
+
+  <!-- Wii Sports Splash Callout -->
+  <div class="splash" id="splash">
+    <h2 id="splash-title">STRIKE!</h2>
+    <span id="splash-sub"></span>
   </div>
 
   <script type="module">
     import * as THREE from 'three';
     import { Quest3Controller } from '../../sdk/js/quest3-xiao-sdk.js';
+    import {
+      BowlingPhysics, predictLanePath,
+      LANE_W, HALF_LANE, HEADPIN_Z, BALL_R,
+    } from './physics.js';
+    import { createBowlingScene, BALL_PALETTES } from './scene.js';
 
     // =========================================================================
-    // 1. SYNTHESIZED WII-STYLE AUDIO ENGINE
+    // 1. REALISTIC WII-STYLE PROCEDURAL SOUND ENGINE
     // =========================================================================
-    let audioCtx = null, rollOsc = null, rollGain = null;
+    let audioCtx = null, rollNode = null, rollGain = null, rollFilt = null, noiseBuf = null;
+
     function ensureAudio() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const len = audioCtx.sampleRate * 1.5;
+        noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const ch = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+      }
       if (audioCtx.state === 'suspended') audioCtx.resume();
     }
-    function playThump(strength = 0.7) {
+
+    function playLaneThump(strength) {
       if (!audioCtx) return;
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(115, now);
-      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
-      g.gain.setValueAtTime(Math.min(0.45, strength * 0.42), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.16);
+      g.gain.setValueAtTime(Math.min(0.48, strength * 0.44), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       osc.connect(g).connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.17);
+      osc.start(now); osc.stop(now + 0.19);
     }
-    function playTone(freq0, freq1, dur = 0.08, vol = 0.10) {
+
+    function playPinCrack(strength, isBallHit) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      // Hardwood crack transient + resonant hollow maple body!
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = (isBallHit ? 1450 : 1950) + Math.random() * 650;
+      bp.Q.value = 3.2;
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(Math.min(0.45, strength * (isBallHit ? 0.42 : 0.28)), now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      src.connect(bp).connect(ng).connect(audioCtx.destination);
+      src.start(now); src.stop(now + 0.09);
+
+      const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime((isBallHit ? 520 : 760) + Math.random() * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.075);
+      og.gain.setValueAtTime(Math.min(0.28, strength * 0.24), now);
+      og.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(og).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.09);
+    }
+
+    function playSoftThud(strength) {
       if (!audioCtx) return;
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq0, now);
-      osc.frequency.exponentialRampToValueAtTime(freq1, now + dur);
+      osc.frequency.setValueAtTime(165, now);
+      osc.frequency.exponentialRampToValueAtTime(62, now + 0.07);
+      g.gain.setValueAtTime(Math.min(0.22, strength * 0.20), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.09);
+    }
+
+    function playUiTone(f0, f1, dur = 0.07, vol = 0.09) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
       g.gain.setValueAtTime(vol, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.02);
       osc.connect(g).connect(audioCtx.destination);
       osc.start(now); osc.stop(now + dur + 0.03);
     }
-    function setRollSound(speedMs, onWood) {
-      if (!audioCtx) return;
-      if (!rollOsc) {
-        rollOsc = audioCtx.createOscillator();
-        rollGain = audioCtx.createGain();
-        rollOsc.type = 'sawtooth';
-        const filt = audioCtx.createBiquadFilter();
-        filt.type = 'lowpass'; filt.frequency.value = 130;
-        rollGain.gain.value = 0;
-        rollOsc.connect(filt).connect(rollGain).connect(audioCtx.destination);
-        rollOsc.start();
-      }
-      const targetGain = onWood && speedMs > 0.5 ? Math.min(0.11, speedMs * 0.007) : 0;
-      rollOsc.frequency.setTargetAtTime(42 + speedMs * 2.4, audioCtx.currentTime, 0.04);
-      rollGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.05);
-    }
-    function playPinHit(intensity = 0.7) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(640 + Math.random() * 340, now);
-      osc.frequency.exponentialRampToValueAtTime(180, now + 0.095);
-      gain.gain.setValueAtTime(Math.min(0.32, intensity * 0.28), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start(now); osc.stop(now + 0.13);
-    }
-    function playChime(notes) {
+
+    function playFanfare(notes, withCheer = false) {
       if (!audioCtx) return;
       const now = audioCtx.currentTime;
       notes.forEach((freq, i) => {
         const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, now + i * 0.075);
-        g.gain.setValueAtTime(0.15, now + i * 0.075);
-        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.36);
+        g.gain.setValueAtTime(0.16, now + i * 0.075);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.075 + 0.42);
         osc.connect(g).connect(audioCtx.destination);
-        osc.start(now + i * 0.075); osc.stop(now + i * 0.075 + 0.38);
+        osc.start(now + i * 0.075); osc.stop(now + i * 0.075 + 0.44);
       });
-    }
-
-    // =========================================================================
-    // 2. THREE.JS WII-STYLE BOWLING ALLEY
-    // =========================================================================
-    const LANE_W = 1.06;
-    const BALL_R = 0.109;
-    const PIN_R = 0.058;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b101c);
-    scene.fog = new THREE.FogExp2(0x0b101c, 0.017);
-
-    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.05, 80);
-    camera.position.set(0.24, 1.56, 3.25);
-    camera.lookAt(0, 0.6, -8.5);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
-    document.getElementById('canvas-wrap').appendChild(renderer.domElement);
-
-    scene.add(new THREE.AmbientLight(0xb2c8f0, 0.72));
-    const keyLight = new THREE.DirectionalLight(0xfff6ea, 2.0);
-    keyLight.position.set(3.8, 7.8, 5.2);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.camera.left = -4; keyLight.shadow.camera.right = 4;
-    keyLight.shadow.camera.top = 24; keyLight.shadow.camera.bottom = -6;
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0x2de2e6, 0.9);
-    rimLight.position.set(-2.5, 2.8, 2.8);
-    scene.add(rimLight);
-
-    const pinSpot = new THREE.SpotLight(0xffffff, 5.4, 24, 0.55, 0.45);
-    pinSpot.position.set(0, 4.4, -16.8);
-    pinSpot.target.position.set(0, 0.2, -18.5);
-    scene.add(pinSpot, pinSpot.target);
-
-    const neonL = new THREE.PointLight(0x2de2e6, 2.0, 14); neonL.position.set(-1.3, 1.8, -8);
-    const neonR = new THREE.PointLight(0xff6a2b, 2.0, 14); neonR.position.set(1.3, 1.8, -14);
-    scene.add(neonL, neonR);
-
-    function makeLaneTexture() {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 2048;
-      const ctx = c.getContext('2d');
-      const planks = 39, pw = c.width / planks;
-      for (let i = 0; i < planks; i++) {
-        const shade = 208 + Math.sin(i * 1.9) * 14 + (i % 3) * 5;
-        ctx.fillStyle = `rgb(${shade}, ${Math.round(shade * 0.80)}, ${Math.round(shade * 0.52)})`;
-        ctx.fillRect(i * pw, 0, pw + 1, c.height);
-        ctx.fillStyle = 'rgba(70, 38, 10, 0.15)';
-        ctx.fillRect(i * pw, 0, 1.2, c.height);
-      }
-      ctx.fillStyle = '#2b180b';
-      for (let a = -3; a <= 3; a++) {
-        ctx.beginPath(); ctx.arc(c.width / 2 + a * 58, c.height - 175, 5, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.fillStyle = '#181c24'; ctx.fillRect(0, c.height - 270, c.width, 14);
-      ctx.fillStyle = '#2de2e6'; ctx.fillRect(0, c.height - 266, c.width, 6);
-      ctx.fillStyle = '#241409';
-      for (let a = -3; a <= 3; a++) {
-        const cx = c.width / 2 + a * 58, cy = c.height - 680 - Math.abs(a) * 28;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 28); ctx.lineTo(cx - 11, cy + 12); ctx.lineTo(cx + 11, cy + 12);
-        ctx.closePath(); ctx.fill();
-      }
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      return tex;
-    }
-
-    const lane = new THREE.Mesh(
-      new THREE.BoxGeometry(LANE_W, 0.08, 22.8),
-      new THREE.MeshStandardMaterial({ map: makeLaneTexture(), roughness: 0.16, metalness: 0.08 })
-    );
-    lane.position.set(0, -0.04, -8.5);
-    lane.receiveShadow = true;
-    scene.add(lane);
-
-    const gutterMat = new THREE.MeshStandardMaterial({ color: 0x161a24, roughness: 0.55 });
-    const railMatL = new THREE.MeshStandardMaterial({ color: 0x2de2e6, emissive: 0x137a80, emissiveIntensity: 0.85 });
-    const railMatR = new THREE.MeshStandardMaterial({ color: 0xff6a2b, emissive: 0x802b08, emissiveIntensity: 0.85 });
-    const bumpers = [];
-    for (const s of [-1, 1]) {
-      const g = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 22.8), gutterMat);
-      g.position.set(s * (LANE_W / 2 + 0.12), -0.07, -8.5); g.receiveShadow = true; scene.add(g);
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 22.8), new THREE.MeshStandardMaterial({ color: 0x1d2332, roughness: 0.45 }));
-      wall.position.set(s * (LANE_W / 2 + 0.30), 0.04, -8.5); scene.add(wall);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.03, 22.8), s < 0 ? railMatL : railMatR);
-      strip.position.set(s * (LANE_W / 2 + 0.24), 0.16, -8.5); scene.add(strip);
-      const bmp = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, 19.6, 12),
-        new THREE.MeshStandardMaterial({ color: 0x30e8a1, emissive: 0x0f6a46, roughness: 0.3 })
-      );
-      bmp.rotation.x = Math.PI / 2;
-      bmp.position.set(s * (LANE_W / 2 + 0.02), 0.08, -9.2);
-      bmp.visible = false;
-      scene.add(bmp);
-      bumpers.push(bmp);
-    }
-
-    const backdrop = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.4, 0.3), new THREE.MeshStandardMaterial({ color: 0x101420, roughness: 0.7 }));
-    backdrop.position.set(0, 1.0, -20.6); scene.add(backdrop);
-    const headerBar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.55, 0.28), new THREE.MeshStandardMaterial({ color: 0x181e2d, roughness: 0.35 }));
-    headerBar.position.set(0, 1.55, -18.8); scene.add(headerBar);
-    const neonSign = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x2de2e6, emissive: 0x2de2e6, emissiveIntensity: 2.2 }));
-    neonSign.position.set(0, 1.29, -18.65); scene.add(neonSign);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 50), new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.85 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.09, -8); scene.add(floor);
-
-    // =========================================================================
-    // 3. 3D ARTICULATED WII-STYLE BOWLER MANNEQUIN + HOLOGRAPHIC GHOST POSE
-    // =========================================================================
-    const mannequin = new THREE.Group();
-    scene.add(mannequin);
-
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xe6edf8, roughness: 0.32, metalness: 0.12, transparent: true, opacity: 0.84,
-    });
-    const limbMat = new THREE.MeshStandardMaterial({
-      color: 0xd0dced, roughness: 0.36, metalness: 0.15, transparent: true, opacity: 0.92,
-    });
-    const jointMat = new THREE.MeshStandardMaterial({
-      color: 0x232d42, roughness: 0.4, metalness: 0.45,
-    });
-    const accentCyan = new THREE.MeshStandardMaterial({
-      color: 0x2de2e6, emissive: 0x128a94, emissiveIntensity: 0.9, roughness: 0.25,
-    });
-    const wristMat = new THREE.MeshStandardMaterial({
-      color: 0x2de2e6, emissive: 0x128a94, emissiveIntensity: 1.2, roughness: 0.2,
-    });
-
-    // Legs (standing firmly on approach y=0)
-    const legsGroup = new THREE.Group();
-    mannequin.add(legsGroup);
-    function buildLeg(xSign, zOff) {
-      const g = new THREE.Group();
-      g.position.set(xSign * 0.11, 0.84, zOff);
-      const hip = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 10), jointMat);
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.048, 0.40, 14), limbMat);
-      thigh.position.y = -0.20; thigh.castShadow = true;
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), jointMat);
-      knee.position.y = -0.41;
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.036, 0.38, 14), limbMat);
-      shin.position.y = -0.61; shin.castShadow = true;
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.065, 0.23), new THREE.MeshStandardMaterial({ color: 0x1c2436, roughness: 0.4 }));
-      shoe.position.set(0, -0.805, -0.045); shoe.castShadow = true;
-      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.018, 0.235), accentCyan);
-      sole.position.set(0, -0.832, -0.045);
-      g.add(hip, thigh, knee, shin, shoe, sole);
-      return g;
-    }
-    const leftLeg = buildLeg(-1, -0.08);
-    const rightLeg = buildLeg(1, 0.08);
-    legsGroup.add(leftLeg, rightLeg);
-
-    // Upper body pivot at hips (leans smoothly forward during swing & follow-through!)
-    const upperBody = new THREE.Group();
-    upperBody.position.set(0, 0.86, 0);
-    mannequin.add(upperBody);
-
-    const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.135, 0.14, 18), bodyMat);
-    pelvis.position.y = 0.02; pelvis.castShadow = true;
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.132, 0.42, 20), bodyMat);
-    torso.position.y = 0.28; torso.castShadow = true;
-    const chestStripe = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 8, 24), accentCyan);
-    chestStripe.rotation.x = Math.PI / 2; chestStripe.position.y = 0.36;
-    const shoulderBar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 12), jointMat);
-    shoulderBar.rotation.z = Math.PI / 2; shoulderBar.position.y = 0.47;
-
-    // Head + Quest 3 style visor facing forward (-Z) so player ALWAYS knows orientation!
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.65, 0);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.10, 12), jointMat);
-    neck.position.y = -0.09;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), bodyMat);
-    head.castShadow = true;
-    const visor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.175, 0.072, 0.095),
-      new THREE.MeshStandardMaterial({ color: 0x101624, roughness: 0.12, metalness: 0.75 })
-    );
-    visor.position.set(0, 0.015, -0.088);
-    const visorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.01), accentCyan);
-    visorGlow.position.set(0, 0.015, -0.137);
-    headGroup.add(neck, head, visor, visorGlow);
-    upperBody.add(pelvis, torso, chestStripe, shoulderBar, headGroup);
-
-    // Off-hand balance arm
-    const offArmPivot = new THREE.Group();
-    offArmPivot.position.set(-0.22, 0.47, 0);
-    const offShoulder = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), jointMat);
-    const offUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.036, 0.28, 12), limbMat);
-    offUpper.position.y = -0.15;
-    const offElbow = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), jointMat);
-    offElbow.position.y = -0.30;
-    const offFore = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.028, 0.26, 12), limbMat);
-    offFore.position.y = -0.44;
-    const offHand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), bodyMat);
-    offHand.position.y = -0.58;
-    offArmPivot.add(offShoulder, offUpper, offElbow, offFore, offHand);
-    upperBody.add(offArmPivot);
-
-    // BOWLING ARM (1:1 live pendulum from shoulder -> elbow -> forearm -> wrist twist -> hand + Quest 3 grip!)
-    const bowlShoulder = new THREE.Group();
-    bowlShoulder.position.set(0.22, 0.47, 0);
-    upperBody.add(bowlShoulder);
-
-    const bShoulderBall = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), accentCyan);
-    const bUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.040, 0.29, 14), limbMat);
-    bUpperArm.position.y = -0.15; bUpperArm.castShadow = true;
-    const bElbow = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), jointMat);
-    bElbow.position.y = -0.30;
-    const bForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.032, 0.27, 14), limbMat);
-    bForearm.position.y = -0.44; bForearm.castShadow = true;
-    bowlShoulder.add(bShoulderBall, bUpperArm, bElbow, bForearm);
-
-    // Wrist twist group rotates around local Y (exact anatomical pronation/supination!)
-    const wristGroup = new THREE.Group();
-    wristGroup.position.set(0, -0.58, 0);
-    bowlShoulder.add(wristGroup);
-
-    const wristRing = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.012, 10, 22), wristMat);
-    wristRing.rotation.x = Math.PI / 2;
-    const handSphere = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), bodyMat);
-    handSphere.position.y = -0.05;
-    // Little bright thumb indicator pointing toward +Z (upward when arm is horizontal forward!)
-    // so you can IMMEDIATELY see wrist twist left/right on the mannequin!
-    const thumbFin = new THREE.Mesh(
-      new THREE.BoxGeometry(0.022, 0.032, 0.085),
-      new THREE.MeshStandardMaterial({ color: 0xff6a2b, emissive: 0x802b08, emissiveIntensity: 0.8 })
-    );
-    thumbFin.position.set(0, -0.04, 0.048);
-    // Mini Quest 3 Touch Plus silhouette in hand
-    const q3Plate = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.036, 0.036, 0.014, 16),
-      new THREE.MeshStandardMaterial({ color: 0x1a2030, roughness: 0.3 })
-    );
-    q3Plate.rotation.x = Math.PI / 2;
-    q3Plate.position.set(0, -0.06, 0.055);
-    wristGroup.add(wristRing, handSphere, thumbFin, q3Plate);
-
-    // Holographic Ghost Target Arm (shown ONLY during 2-step calibration so you just mirror the pose!)
-    const ghostShoulder = new THREE.Group();
-    ghostShoulder.position.set(0.22, 0.47, 0);
-    ghostShoulder.visible = false;
-    upperBody.add(ghostShoulder);
-
-    const ghostMat = new THREE.MeshStandardMaterial({
-      color: 0x2de2e6, emissive: 0x2de2e6, emissiveIntensity: 1.4,
-      transparent: true, opacity: 0.42, roughness: 0.1,
-    });
-    const ghostArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.034, 0.58, 14), ghostMat);
-    ghostArmMesh.position.y = -0.29;
-    const ghostBallMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R * 1.03, 20, 16), new THREE.MeshBasicMaterial({
-      color: 0x2de2e6, wireframe: true, transparent: true, opacity: 0.55,
-    }));
-    ghostBallMesh.position.set(0, -0.69, 0.02);
-    const ghostHalo = new THREE.Mesh(new THREE.TorusGeometry(BALL_R * 1.28, 0.01, 8, 28), ghostMat);
-    ghostHalo.position.set(0, -0.69, 0.02);
-    ghostShoulder.add(ghostArmMesh, ghostBallMesh, ghostHalo);
-
-    // 16 Glowing Aim & Physically-Accurate Hook Trajectory Dots on the Lane
-    const aimDots = [];
-    const aimDotGeo = new THREE.CircleGeometry(0.034, 12);
-    for (let i = 0; i < 16; i++) {
-      const m = new THREE.Mesh(
-        aimDotGeo,
-        new THREE.MeshBasicMaterial({ color: 0x2de2e6, transparent: true, opacity: 0.85 - i * 0.044 })
-      );
-      m.rotation.x = -Math.PI / 2;
-      m.position.y = 0.005;
-      scene.add(m);
-      aimDots.push(m);
-    }
-
-    // Bowling Ball
-    function makeBallTexture() {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-      const ctx = c.getContext('2d');
-      const g = ctx.createLinearGradient(0, 0, 256, 256);
-      g.addColorStop(0, '#00c6ff'); g.addColorStop(0.5, '#0055dd'); g.addColorStop(1, '#121844');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
-      ctx.strokeStyle = 'rgba(255,255,255,0.32)'; ctx.lineWidth = 10;
-      for (let i = 0; i < 6; i++) {
-        ctx.beginPath(); ctx.arc(128 + Math.sin(i) * 55, 128 + Math.cos(i) * 55, 35 + i * 16, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.fillStyle = '#07090f';
-      [[116, 92, 10], [140, 92, 10], [128, 126, 11]].forEach(([x, y, r]) => {
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-      });
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-    }
-    const ballMat = new THREE.MeshStandardMaterial({ map: makeBallTexture(), roughness: 0.10, metalness: 0.22 });
-    const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 24), ballMat);
-    ballMesh.castShadow = true;
-    scene.add(ballMesh);
-
-    const trailPts = [];
-    const trailGeo = new THREE.BufferGeometry();
-    const trailLine = new THREE.Line(
-      trailGeo,
-      new THREE.LineBasicMaterial({ color: 0x2de2e6, transparent: true, opacity: 0.6 })
-    );
-    scene.add(trailLine);
-
-    // 10 Bowling Pins
-    function makePinGeometry() {
-      const pts = [
-        [0.000, 0.000], [0.028, 0.000], [0.045, 0.065], [0.060, 0.125],
-        [0.056, 0.175], [0.034, 0.235], [0.024, 0.275], [0.026, 0.305],
-        [0.032, 0.335], [0.027, 0.365], [0.012, 0.380], [0.000, 0.381],
-      ].map(([r, y]) => new THREE.Vector2(r, y));
-      return new THREE.LatheGeometry(pts, 20);
-    }
-    function makePinTexture() {
-      const c = document.createElement('canvas'); c.width = 64; c.height = 256;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#f6f7fa'; ctx.fillRect(0, 0, 64, 256);
-      ctx.fillStyle = '#e52525'; ctx.fillRect(0, 64, 64, 14); ctx.fillRect(0, 88, 64, 12);
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-    }
-    const pinGeo = makePinGeometry();
-    const pinMat = new THREE.MeshStandardMaterial({ map: makePinTexture(), roughness: 0.22, metalness: 0.05 });
-
-    const PIN_SPOTS = [];
-    for (let row = 0; row < 4; row++) {
-      for (let col = 0; col <= row; col++) {
-        PIN_SPOTS.push({ x: (col - row / 2) * 0.305, z: -18.2 - row * 0.264 });
+      if (withCheer && noiseBuf) {
+        const src = audioCtx.createBufferSource();
+        src.buffer = noiseBuf;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 0.85;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.11, now + 0.22);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+        src.connect(bp).connect(g).connect(audioCtx.destination);
+        src.start(now); src.stop(now + 1.4);
       }
     }
-    const pins = PIN_SPOTS.map((spot) => {
-      const mesh = new THREE.Mesh(pinGeo, pinMat);
-      mesh.castShadow = true;
-      scene.add(mesh);
-      return {
-        mesh, homeX: spot.x, homeZ: spot.z,
-        pos: new THREE.Vector3(spot.x, 0, spot.z),
-        vel: new THREE.Vector3(), rot: new THREE.Euler(), angVel: new THREE.Vector3(),
-        standing: true, active: true, hitSounded: false,
-      };
-    });
 
-    function resetPins(onlyKnocked = false) {
-      pins.forEach((p) => {
-        if (onlyKnocked && !p.standing) { p.active = false; p.mesh.visible = false; return; }
-        p.active = true; p.standing = true; p.hitSounded = false;
-        p.pos.set(p.homeX, 0, p.homeZ); p.vel.set(0, 0, 0);
-        p.rot.set(0, 0, 0); p.angVel.set(0, 0, 0);
-        p.mesh.position.copy(p.pos); p.mesh.rotation.copy(p.rot); p.mesh.visible = true;
-      });
+    function setRollRumble(speedMs, onWood, inGutter) {
+      if (!audioCtx || !noiseBuf) return;
+      if (!rollNode) {
+        rollNode = audioCtx.createBufferSource();
+        rollNode.buffer = noiseBuf;
+        rollNode.loop = true;
+        rollFilt = audioCtx.createBiquadFilter();
+        rollFilt.type = 'bandpass';
+        rollFilt.frequency.value = 120;
+        rollFilt.Q.value = 1.6;
+        rollGain = audioCtx.createGain();
+        rollGain.gain.value = 0;
+        rollNode.connect(rollFilt).connect(rollGain).connect(audioCtx.destination);
+        rollNode.start();
+      }
+      const active = (onWood || inGutter) && speedMs > 0.6;
+      const targetFreq = inGutter ? 240 + speedMs * 8 : 85 + speedMs * 7;
+      const targetGain = active ? Math.min(0.14, speedMs * (inGutter ? 0.012 : 0.0085)) : 0;
+      rollFilt.frequency.setTargetAtTime(targetFreq, audioCtx.currentTime, 0.04);
+      rollGain.gain.setTargetAtTime(targetGain, audioCtx.currentTime, 0.05);
     }
 
     // =========================================================================
-    // 4. GAME STATE, CAMERA MODES & CALIBRATION WIZARD
+    // 2. INIT 3D SCENE, 120 HZ RIGID-BODY PHYSICS & QUEST 3 CONTROLLER
     // =========================================================================
-    let phase = 'aim'; // 'aim' | 'rolling' | 'settle' | 'gameover'
+    const gfx = createBowlingScene(document.getElementById('canvas-wrap'));
+    const phys = new BowlingPhysics({
+      onLaneThump:   (s) => { playLaneThump(s); shakeAmt = Math.max(shakeAmt, s * 0.025); },
+      onPinImpact:   (s, ballHit) => { playPinCrack(s, ballHit); if (ballHit && s > 0.5) shakeAmt = Math.max(shakeAmt, 0.03); },
+      onKickbackHit: (s) => playSoftThud(s),
+      onBumperHit:   (s) => playSoftThud(s * 0.8),
+      onGutterHit:   (s) => playSoftThud(s * 0.9),
+    });
+    const ctrl = new Quest3Controller();
+    ctrl.start();
+
+    // =========================================================================
+    // 3. GAME STATE, SCORING & PINSETTER SWEEPER ANIMATION
+    // =========================================================================
+    let phase = 'aim'; // 'aim' | 'rolling' | 'settling' | 'sweep' | 'gameover'
     let calStage = null; // null | 'forward' | 'down' | 'verify'
     let viewMode = 'third'; // 'third' | 'side' | 'first'
-    let handSign = 1; // +1 = Right-handed, -1 = Left-handed
+    let handSign = 1;
+    let ballPalIdx = 0;
+    let bumpersOn = false;
     let aimX = 0;
     let baseAngle = 0;
-    let bumpersOn = false;
-    let ballPos = new THREE.Vector3(0, BALL_R, 0.85);
-    let ballVel = new THREE.Vector3(0, 0, 0);
-    let ballSpin = 0;
-    let inGutter = false;
-    let settleTimer = 0;
-    let shakeAmt = 0;
+
+    let settleQuietTime = 0;
+    let settleElapsed = 0;
+    let sweepProgress = 0;
+    let pendingOnlyStanding = false;
     let followThroughTimer = 0;
+    let shakeAmt = 0;
 
-    let rolls = [], frameIdx = 0, rollInFrame = 0, pinsBeforeRoll = 10;
-
-    function applyHandedness() {
-      bowlShoulder.position.x = 0.22 * handSign;
-      ghostShoulder.position.x = 0.22 * handSign;
-      offArmPivot.position.x = -0.22 * handSign;
-      leftLeg.position.z = handSign > 0 ? -0.08 : 0.08;
-      rightLeg.position.z = handSign > 0 ? 0.08 : -0.08;
-    }
+    let rolls = [], frameIdx = 0, rollInFrame = 0, pinsBeforeRoll = 10, strikeStreak = 0;
 
     function computeFrames(rollList) {
       const out = []; let i = 0, running = 0;
@@ -810,294 +480,307 @@
       document.getElementById('frames').innerHTML = frames.map((fr, idx) => `
         <div class="frame ${idx === frameIdx && phase !== 'gameover' ? 'active' : ''}">
           <div class="frame-num">${idx + 1}</div>
-          <div class="frame-rolls">${fr.labels.map(l => `<span>${l}</span>`).join('')}</div>
+          <div class="frame-rolls">${fr.labels.map(l => `<span class="${l === 'X' ? 'strike-mark' : (l === '/' ? 'spare-mark' : '')}">${l}</span>`).join('')}</div>
           <div class="frame-total">${fr.total ?? ''}</div>
         </div>
       `).join('');
       document.getElementById('total-score').textContent = total;
     }
 
-    let bannerTimeout = null;
-    function showBanner(title, sub, isStrike = false) {
-      const el = document.getElementById('banner');
-      el.classList.toggle('strike', isStrike);
-      document.getElementById('banner-title').textContent = title;
-      document.getElementById('banner-sub').textContent = sub;
+    let splashTimer = null;
+    function showSplash(title, sub = '', style = '') {
+      const el = document.getElementById('splash');
+      el.className = 'splash show' + (style ? ' ' + style : '');
+      document.getElementById('splash-title').textContent = title;
+      const subEl = document.getElementById('splash-sub');
+      subEl.textContent = sub;
+      subEl.style.display = sub ? 'inline-block' : 'none';
+      clearTimeout(splashTimer);
+      splashTimer = setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    let chipTimer = null;
+    function showSpeedChip(text) {
+      const el = document.getElementById('speed-chip');
+      el.textContent = text;
       el.classList.add('show');
-      clearTimeout(bannerTimeout);
-      bannerTimeout = setTimeout(() => el.classList.remove('show'), 2200);
+      clearTimeout(chipTimer);
+      chipTimer = setTimeout(() => el.classList.remove('show'), 2400);
     }
 
     function resetBallToApproach() {
-      phase = 'aim'; inGutter = false; followThroughTimer = 0;
-      ballPos.set(aimX, BALL_R, 0.9);
-      ballVel.set(0, 0, 0); ballSpin = 0;
-      ballMesh.position.copy(ballPos);
-      aimDots.forEach(d => d.visible = true);
-      trailPts.length = 0;
-      trailGeo.setFromPoints([]);
-      setRollSound(0, false);
+      phase = 'aim';
+      followThroughTimer = 0;
+      gfx.trailPts.length = 0;
+      gfx.trailGeo.setFromPoints([]);
+      phys.holdBallAt(aimX, BALL_R, 1.0);
+      setRollRumble(0, false, false);
     }
 
     function newGame() {
-      rolls = []; frameIdx = 0; rollInFrame = 0; pinsBeforeRoll = 10;
+      rolls = []; frameIdx = 0; rollInFrame = 0; pinsBeforeRoll = 10; strikeStreak = 0;
       aimX = 0; baseAngle = 0;
-      resetPins(false); resetBallToApproach(); renderScorecard();
+      phys.resetPins(false);
+      resetBallToApproach();
+      renderScorecard();
     }
 
-    function launchBall(speed01, totalAngleRad, spinNorm, loft01, startPos, labelText) {
+    function isSplitRemaining() {
+      const up = phys.pins.filter(p => phys.isPinStanding(p));
+      if (up.length < 2 || up.length > 5) return false;
+      if (up.some(p => p.id === 1)) return false; // headpin down
+      let minX = 9, maxX = -9;
+      for (const p of up) { if (p.homeX < minX) minX = p.homeX; if (p.homeX > maxX) maxX = p.homeX; }
+      return (maxX - minX) > 0.42;
+    }
+
+    function throwBall({ speed01, angleRad, spinNorm, loft01, startPos }) {
       if (phase !== 'aim') return;
       ensureAudio();
-      const speedMs = 5.8 + Math.max(0.14, Math.min(1.0, speed01)) * 10.6; // 7.3 .. 16.4 m/s
-      phase = 'rolling'; inGutter = false; followThroughTimer = 1.4;
-      aimDots.forEach(d => d.visible = false);
-      ballPos.set(
-        Math.max(-LANE_W * 0.44, Math.min(LANE_W * 0.44, startPos.x)),
-        Math.max(BALL_R, Math.min(0.45, startPos.y)),
-        Math.min(0.62, startPos.z)
-      );
-      const vy = loft01 > 0.05 ? 1.15 + loft01 * 2.2 : 0;
-      ballVel.set(Math.sin(totalAngleRad) * speedMs, vy, -Math.cos(totalAngleRad) * speedMs);
-      ballSpin = Math.max(-1, Math.min(1, spinNorm)) * 4.2;
-      pinsBeforeRoll = pins.filter(p => p.active && p.standing).length;
-      trailPts.length = 0;
-      document.getElementById('last-throw').textContent = labelText;
-      if (vy === 0) playThump(0.35 + speed01 * 0.4);
+      const speedMs = 6.4 + Math.max(0.14, Math.min(1.0, speed01)) * 9.8; // 7.8 .. 16.2 m/s (28..58 km/h!)
+      const vy = loft01 > 0.06 ? 1.2 + loft01 * 2.1 : 0;
+
+      phase = 'rolling';
+      followThroughTimer = 1.45;
+      settleQuietTime = 0;
+      settleElapsed = 0;
+      gfx.aimDots.forEach(d => d.visible = false);
+      gfx.trailPts.length = 0;
+
+      const rx = Math.max(-HALF_LANE + BALL_R * 0.9, Math.min(HALF_LANE - BALL_R * 0.9, startPos.x));
+      const ry = Math.max(BALL_R + 0.002, Math.min(0.42, startPos.y));
+      const rz = Math.min(0.45, Math.max(-0.2, startPos.z));
+
+      pinsBeforeRoll = phys.countStandingPins();
+      phys.launchBall({ x: rx, y: ry, z: rz, speedMs, angleRad, spinNorm, vy });
+      if (vy === 0) playLaneThump(0.32 + speed01 * 0.35);
+
+      const kmh = Math.round(speedMs * 3.6);
+      const spinArrow = Math.abs(spinNorm) < 0.14 ? '↑' : (spinNorm < 0 ? '↶' : '↷');
+      showSpeedChip(`${kmh} km/h · ${spinArrow}${loft01 > 0.15 ? ' · LOFT' : ''}`);
     }
 
-    function finishRoll() {
-      setRollSound(0, false);
-      const remaining = pins.filter(p => p.active && p.standing).length;
-      const knocked = pinsBeforeRoll - remaining;
+    function concludeRoll() {
+      setRollRumble(0, false, false);
+      const remaining = phys.countStandingPins();
+      const knocked = Math.max(0, pinsBeforeRoll - remaining);
       rolls.push(knocked);
 
       const isStrike = (pinsBeforeRoll === 10 && knocked === 10);
       const isSpare = (!isStrike && remaining === 0);
 
       if (isStrike) {
-        showBanner('STRIKE!', '10 quilles · INCROYABLE !', true);
-        playChime([523, 659, 784, 1046]);
-        shakeAmt = 0.08;
-      } else if (isSpare) {
-        showBanner('SPARE!', 'Toutes les quilles !', true);
-        playChime([440, 554, 659, 880]);
-      } else if (inGutter && knocked === 0) {
-        showBanner('GOUTTIÈRE', '0 quille');
-        playChime([220, 175]);
+        strikeStreak++;
+        const title = strikeStreak >= 3 ? (strikeStreak === 3 ? 'TURKEY!' : `${strikeStreak}× STRIKE!`)
+          : (strikeStreak === 2 ? 'DOUBLE!' : 'STRIKE!');
+        showSplash(title, '', 'hot');
+        gfx.triggerConfetti(HEADPIN_Z + 1.2);
+        playFanfare([523, 659, 784, 1046], true);
+        shakeAmt = 0.07;
       } else {
-        showBanner(`${knocked} QUILLE${knocked > 1 ? 'S' : ''}`, `${remaining} restante${remaining > 1 ? 's' : ''}`);
+        strikeStreak = 0;
+        if (isSpare) {
+          showSplash('SPARE!', '', '');
+          gfx.triggerConfetti(HEADPIN_Z + 1.2);
+          playFanfare([440, 554, 659, 880], true);
+        } else if (phys.inGutter && knocked === 0) {
+          showSplash('GUTTER', '', 'mute');
+          playFanfare([233, 185], false);
+        } else if (rollInFrame === 0 && isSplitRemaining()) {
+          showSplash('SPLIT!', `${knocked}`, 'mute');
+          playUiTone(330, 260, 0.18, 0.12);
+        } else {
+          showSplash(`${knocked}`, '', '');
+        }
       }
 
+      let gameDone = false;
       if (frameIdx < 9) {
-        if (isStrike || rollInFrame === 1) { frameIdx++; rollInFrame = 0; resetPins(false); }
-        else { rollInFrame = 1; resetPins(true); }
+        if (isStrike || rollInFrame === 1) { frameIdx++; rollInFrame = 0; pendingOnlyStanding = false; }
+        else { rollInFrame = 1; pendingOnlyStanding = true; }
       } else {
         rollInFrame++;
         const f10Start = rolls.length - rollInFrame;
         const r1 = rolls[f10Start], r2 = rolls[f10Start + 1];
-        if (rollInFrame === 1) resetPins(isStrike ? false : true);
+        if (rollInFrame === 1) pendingOnlyStanding = !isStrike;
         else if (rollInFrame === 2) {
-          if (r1 + r2 >= 10) resetPins(r2 === 10 || r1 + r2 === 10 ? false : true);
-          else phase = 'gameover';
-        } else phase = 'gameover';
+          if (r1 + r2 >= 10) pendingOnlyStanding = !(r2 === 10 || r1 + r2 === 10);
+          else gameDone = true;
+        } else gameDone = true;
       }
 
       renderScorecard();
-      if (phase === 'gameover') {
+      if (gameDone) {
+        phase = 'gameover';
         const { total } = computeFrames(rolls);
-        showBanner('FIN DE PARTIE', `Score final : ${total} — Appuie sur A pour rejouer`, true);
+        showSplash(`${total} PTS`, '[A] Rejouer', 'hot');
       } else {
-        resetBallToApproach();
+        phase = 'sweep';
+        sweepProgress = 0;
       }
     }
 
     // =========================================================================
-    // 5. QUEST 3 CONTROLLER & GUIDED 2-POSE MANNEQUIN CALIBRATION
+    // 4. MINIMAL UI CONTROLS & 2-POSE VISUAL MANNEQUIN CALIBRATION
     // =========================================================================
-    const ctrl = new Quest3Controller();
-    ctrl.start();
+    const btnGyro = document.getElementById('btn-gyro');
+    const gyroDot = document.getElementById('gyro-dot');
+    const gyroLbl = document.getElementById('gyro-lbl');
+    const settingsPop = document.getElementById('settings-pop');
+    const calBar = document.getElementById('cal-bar');
+    const calLabel = document.getElementById('cal-label');
+    const calGo = document.getElementById('cal-go');
+    const dialWrap = document.getElementById('dial-wrap');
+    const dialCanvas = document.getElementById('swing-dial');
+    const dctx = dialCanvas.getContext('2d');
 
-    const padDot = document.getElementById('pad-dot');
-    const padTxt = document.getElementById('pad-txt');
-    const calPill = document.getElementById('cal-pill');
-    const gyroHz = document.getElementById('gyro-hz');
-    const liveDegEl = document.getElementById('live-deg');
-    const phaseEl = document.getElementById('wii-phase');
-    const twistDot = document.getElementById('twist-dot');
-    const twistVal = document.getElementById('twist-val');
-    const swingCanvas = document.getElementById('swing-canvas');
-    const sctx = swingCanvas.getContext('2d');
-
-    const calWizard = document.getElementById('cal-wizard');
-    const calTitle = document.getElementById('cal-title');
-    const calDesc = document.getElementById('cal-desc');
-    const calPrimary = document.getElementById('cal-primary');
-    const calRetry = document.getElementById('cal-retry');
-    const calErr = document.getElementById('cal-err');
-    const footerEl = document.getElementById('footer');
-
-    function setCalError(msg) {
-      calErr.textContent = msg || '';
-      calErr.classList.toggle('show', !!msg);
-    }
-
-    function updateCalUI() {
-      const p1 = document.getElementById('pill-1');
-      const p2 = document.getElementById('pill-2');
-      const p3 = document.getElementById('pill-3');
-      [p1, p2, p3].forEach(p => { p.classList.remove('active', 'done'); });
-
-      calWizard.classList.toggle('show', calStage !== null);
-      footerEl.classList.toggle('hidden', calStage !== null);
-      ghostShoulder.visible = (calStage === 'forward' || calStage === 'down');
-      setCalError('');
+    function updateCalBar(errNote = '') {
+      calBar.classList.toggle('show', calStage !== null);
+      gfx.ghostShoulder.visible = (calStage === 'forward' || calStage === 'down');
+      const d1 = document.getElementById('cd-1');
+      const d2 = document.getElementById('cd-2');
+      const d3 = document.getElementById('cd-3');
+      [d1, d2, d3].forEach(d => d.className = '');
 
       if (calStage === 'forward') {
-        p1.classList.add('active');
-        ghostShoulder.rotation.set(Math.PI / 2, 0, 0); // Horizontal forward!
-        calTitle.textContent = 'Étape 1 / 2 — Bras tendu DEVANT toi';
-        calDesc.innerHTML = 'Tiens ta <b>manette droite Quest 3</b> naturellement, tends le bras <b>horizontalement devant vers l’écran</b> (comme le bras bleu sur le mannequin) puis appuie sur <b>A</b>.';
-        calPrimary.textContent = 'Valider Pose Devant (ou bouton A)';
-        calRetry.style.display = 'none';
+        d1.className = 'active';
+        gfx.ghostShoulder.rotation.set(Math.PI / 2, 0, 0);
+        calLabel.innerHTML = `1/2 · Bras devant${errNote ? `<small>${errNote}</small>` : ''}`;
+        calGo.textContent = 'OK (A)';
       } else if (calStage === 'down') {
-        p1.classList.add('done'); p2.classList.add('active');
-        ghostShoulder.rotation.set(0, 0, 0); // Hanging straight down!
-        calTitle.textContent = 'Étape 2 / 2 — Laisse le bras PENDRE EN BAS';
-        calDesc.innerHTML = 'Baisse ton bras <b>tout droit vers le sol</b> le long de ta jambe (comme le bras bleu) en gardant la même prise, puis appuie sur <b>A</b>.';
-        calPrimary.textContent = 'Valider Pose En Bas (ou bouton A)';
-        calRetry.style.display = 'inline-block';
+        d1.className = 'done'; d2.className = 'active';
+        gfx.ghostShoulder.rotation.set(0, 0, 0);
+        calLabel.innerHTML = `2/2 · Bras en bas${errNote ? `<small>${errNote}</small>` : ''}`;
+        calGo.textContent = 'OK (A)';
       } else if (calStage === 'verify') {
-        p1.classList.add('done'); p2.classList.add('done'); p3.classList.add('active');
-        calTitle.textContent = 'Calibré ✓ — Bouge ton bras pour vérifier !';
-        calDesc.innerHTML = 'Regarde le mannequin de profil : <b>devant = 0°</b>, <b>en bas = -90°</b>, <b>arrière = -130°</b>, et tourne le poignet ↶↷ pour voir le pouce orange pivoter. Prêt ? Appuie sur <b>A</b> !';
-        calPrimary.textContent = 'Parfait, on joue ! (ou bouton A)';
-        calRetry.style.display = 'inline-block';
+        d1.className = 'done'; d2.className = 'done'; d3.className = 'active';
+        calLabel.textContent = '✓ Vérifie le mannequin';
+        calGo.textContent = 'Jouer (A)';
       }
     }
 
     function openCalibration() {
       if (!ctrl.state.gyroConnected) {
-        showBanner('GYRO OFF', 'Clique d’abord sur « Activer Gyro Quest 3 » !');
+        showSplash('GYRO OFF', 'Clique sur Gyro Quest 3', 'mute');
         return;
       }
+      settingsPop.classList.remove('open');
       if (phase !== 'aim') resetBallToApproach();
       calStage = 'forward';
-      updateCalUI();
+      updateCalBar();
     }
 
     function advanceCalibration() {
       ensureAudio();
       if (calStage === 'forward') {
-        const res = ctrl.captureForwardPose();
-        if (!res.ok) { setCalError('Gyro non détecté — bouge un peu la manette droite.'); return; }
-        playTone(440, 660, 0.08);
+        const r = ctrl.captureForwardPose();
+        if (!r.ok) { updateCalBar('Bouge la manette'); return; }
+        playUiTone(460, 680);
         calStage = 'down';
-        updateCalUI();
+        updateCalBar();
       } else if (calStage === 'down') {
-        const res = ctrl.captureDownPose();
-        if (!res.ok) {
-          setCalError(res.reason === 'move_arm_down'
-            ? `Baisse bien le bras vers le sol ! (écart mesuré : ${res.angleDeg}° — il faut au moins 30°)`
-            : 'Erreur capture Pose 2, réessaie.');
-          playTone(240, 170, 0.12);
+        const r = ctrl.captureDownPose();
+        if (!r.ok) {
+          playUiTone(240, 170, 0.12);
+          updateCalBar('Baisse plus le bras !');
           return;
         }
-        playChime([523, 659, 784]);
+        playFanfare([523, 659, 784], false);
         calStage = 'verify';
-        updateCalUI();
+        updateCalBar();
       } else if (calStage === 'verify') {
-        playTone(660, 880, 0.08);
+        playUiTone(660, 920);
         calStage = null;
-        updateCalUI();
-        showBanner('C’EST PARTI !', 'Maintiens R2, balance le bras & relâche !');
+        updateCalBar();
       }
     }
 
-    document.getElementById('btn-gyro').addEventListener('click', async () => {
+    btnGyro.addEventListener('click', async () => {
       ensureAudio();
       try {
         const ok = await ctrl.connectGyro();
         if (ok) {
-          document.getElementById('btn-gyro').textContent = 'Gyro 500 Hz ✓';
-          document.getElementById('btn-gyro').classList.add('on');
-          // Auto-open the 3D mannequin calibration the very first time so it's crystal clear!
-          if (!ctrl.state.imu.calibrated) {
-            setTimeout(openCalibration, 250);
-          }
+          btnGyro.classList.remove('primary', 'pulse');
+          btnGyro.classList.add('ok');
+          gyroDot.classList.add('ok');
+          if (!ctrl.state.imu.calibrated) setTimeout(openCalibration, 220);
         }
-      } catch (e) { alert(e.message); }
+      } catch (e) { showSplash('WEBHID', e.message, 'mute'); }
     });
 
-    document.getElementById('btn-calibrate').addEventListener('click', () => {
+    document.getElementById('btn-cal').addEventListener('click', () => {
       ensureAudio();
-      openCalibration();
+      if (calStage !== null) { calStage = null; updateCalBar(); }
+      else openCalibration();
     });
-    calPrimary.addEventListener('click', advanceCalibration);
-    calRetry.addEventListener('click', () => { calStage = 'forward'; updateCalUI(); });
-    document.getElementById('cal-close').addEventListener('click', () => { calStage = null; updateCalUI(); });
+    document.getElementById('btn-gear').addEventListener('click', () => settingsPop.classList.toggle('open'));
+    calGo.addEventListener('click', advanceCalibration);
+    document.getElementById('cal-x').addEventListener('click', () => { calStage = null; updateCalBar(); });
 
-    const VIEW_LABELS = { third: 'Vue: Wii 3e', side: 'Vue: Profil', first: 'Vue: 1re' };
-    document.getElementById('btn-view').addEventListener('click', (e) => {
+    const VIEW_NAMES = { third: 'Wii 3e', side: 'Profil', first: '1re pers.' };
+    document.getElementById('opt-view').addEventListener('click', () => {
       viewMode = viewMode === 'third' ? 'side' : (viewMode === 'side' ? 'first' : 'third');
-      e.target.textContent = VIEW_LABELS[viewMode];
+      document.getElementById('val-view').textContent = VIEW_NAMES[viewMode];
     });
-    document.getElementById('btn-hand').addEventListener('click', (e) => {
+    document.getElementById('opt-hand').addEventListener('click', () => {
       handSign = -handSign;
-      applyHandedness();
-      e.target.textContent = `Main: ${handSign > 0 ? 'Droite' : 'Gauche'}`;
+      gfx.applyHandedness(handSign);
+      document.getElementById('val-hand').textContent = handSign > 0 ? 'Droite' : 'Gauche';
     });
-    document.getElementById('btn-bumpers').addEventListener('click', (e) => {
+    document.getElementById('opt-ball').addEventListener('click', () => {
+      ballPalIdx = (ballPalIdx + 1) % BALL_PALETTES.length;
+      gfx.setBallPalette(ballPalIdx);
+      document.getElementById('val-ball').textContent = BALL_PALETTES[ballPalIdx].name;
+    });
+    document.getElementById('opt-bumpers').addEventListener('click', (e) => {
       bumpersOn = !bumpersOn;
-      bumpers.forEach(b => b.visible = bumpersOn);
-      e.target.classList.toggle('on', bumpersOn);
+      phys.setBumpers(bumpersOn);
+      gfx.bumpers.forEach(b => b.visible = bumpersOn);
+      e.currentTarget.classList.toggle('on', bumpersOn);
+      document.getElementById('val-bumpers').textContent = bumpersOn ? 'ON' : 'OFF';
     });
-    document.getElementById('btn-reset').addEventListener('click', newGame);
+    document.getElementById('opt-reset').addEventListener('click', () => {
+      settingsPop.classList.remove('open');
+      newGame();
+    });
 
     ctrl.on('grab', () => {
       if (calStage !== null) return;
       ensureAudio();
-      playTone(420, 680, 0.05, 0.08);
-    });
-
-    ctrl.on('tap_cancel', () => {
-      if (calStage !== null || phase !== 'aim') return;
-      document.getElementById('last-throw').textContent = 'Astuce : garde R2 maintenu pendant le balancier !';
+      playUiTone(420, 660, 0.045, 0.07);
     });
 
     ctrl.on('button', ({ name, pressed }) => {
       if (!pressed) return;
       if (name === 'a') {
-        if (calStage !== null) {
-          advanceCalibration();
-          return;
-        }
+        if (calStage !== null) { advanceCalibration(); return; }
         if (phase === 'gameover') newGame();
-        else { ctrl.recenter(); showBanner('CENTRÉ ✓', 'Direction recalée face à la piste'); }
+        else { ctrl.recenter(); playUiTone(520, 740, 0.06, 0.07); }
       }
       if (name === 'b') {
-        if (calStage === 'down' || calStage === 'verify') { calStage = 'forward'; updateCalUI(); }
+        if (calStage === 'down' || calStage === 'verify') { calStage = 'forward'; updateCalBar(); }
         else if (phase === 'gameover') newGame();
       }
     });
 
-    ctrl.on('throw', ({ speed, spin, aimDelta, releasePitch, loft, droppedBehind, peakSwingDps, usedGyro }) => {
+    ctrl.on('throw', ({ speed, spin, aimDelta, loft, droppedBehind, usedGyro }) => {
       if (calStage !== null || phase !== 'aim') return;
       if (usedGyro && droppedBehind) {
-        playThump(0.8);
-        showBanner('OUPS !', 'Tu as lâché R2 derrière toi — réessaie !');
+        playLaneThump(0.75);
+        showSplash('OUPS !', '', 'mute');
         return;
       }
-      const totalAngle = Math.max(-0.34, Math.min(0.34, baseAngle + (usedGyro ? aimDelta : 0)));
-      const kmh = Math.round((5.8 + speed * 10.6) * 3.6);
-      const loftTag = loft > 0.15 ? ' · LOFT!' : '';
-      const spinPct = Math.round(spin * 100);
-      launchBall(
-        speed, totalAngle, spin, loft, ballMesh.position.clone(),
-        `${usedGyro ? 'Wii' : 'Pad'}: ${kmh} km/h · effet ${spinPct > 0 ? '+' : ''}${spinPct}%${loftTag} (${Math.round(peakSwingDps)}°/s)`
-      );
+      const totalAngle = Math.max(-0.32, Math.min(0.32, baseAngle + (usedGyro ? aimDelta : 0)));
+      throwBall({
+        speed01: speed,
+        angleRad: totalAngle,
+        spinNorm: spin,
+        loft01: loft,
+        startPos: gfx.ballMesh.position.clone(),
+      });
     });
 
-    // Keyboard fallback
+    // Keyboard fallback (Arrows + Q/E + hold Space)
     const keys = {};
     let kbCharging = false, kbCharge = 0;
     window.addEventListener('keydown', (e) => {
@@ -1110,164 +793,65 @@
       keys[e.code] = false;
       if (e.code === 'Space' && kbCharging) {
         e.preventDefault(); kbCharging = false;
-        launchBall(kbCharge, baseAngle, 0, 0, new THREE.Vector3(aimX, BALL_R, 0.62), `Clavier: ${Math.round((5.8 + kbCharge * 10.6) * 3.6)} km/h`);
+        throwBall({
+          speed01: kbCharge,
+          angleRad: baseAngle,
+          spinNorm: (keys['KeyZ'] ? -0.65 : (keys['KeyC'] ? 0.65 : 0)),
+          loft01: 0,
+          startPos: new THREE.Vector3(aimX, BALL_R, 0.45),
+        });
       }
     });
 
     // =========================================================================
-    // 6. LIVE WII PENDULUM SIDE-VIEW HUD RENDERER
+    // 5. VISUAL-ONLY CIRCULAR WII SWING & HOOK DIAL (NO TEXT CLUTTER!)
     // =========================================================================
-    function drawSwingVisualizer(armPitch, holding, forwardDps, gyroOn) {
-      const w = swingCanvas.width, h = swingCanvas.height;
-      sctx.clearRect(0, 0, w, h);
+    function drawDial(armPitch, holding, twistNorm) {
+      const w = dialCanvas.width, h = dialCanvas.height;
+      dctx.clearRect(0, 0, w, h);
+      const cx = w * 0.46, cy = h * 0.36, R = 74;
 
-      const cx = w * 0.44, cy = 26, R = 76;
-      const drawArc = (a0, a1, color, lw = 9) => {
-        sctx.beginPath(); sctx.arc(cx, cy, R, a0, a1);
-        sctx.strokeStyle = color; sctx.lineWidth = lw; sctx.lineCap = 'round'; sctx.stroke();
+      const arc = (a0, a1, col, lw) => {
+        dctx.beginPath(); dctx.arc(cx, cy, R, a0, a1);
+        dctx.strokeStyle = col; dctx.lineWidth = lw; dctx.lineCap = 'round'; dctx.stroke();
       };
-      drawArc(Math.PI * 0.68, Math.PI * 1.15, 'rgba(255, 106, 43, 0.26)', 9); // Backswing
-      drawArc(Math.PI * 0.30, Math.PI * 0.68, 'rgba(255, 255, 255, 0.08)', 9); // Down
-      drawArc(-0.20,          Math.PI * 0.30, 'rgba(48, 232, 161, 0.38)', 11); // Sweet spot!
-      drawArc(-0.55,          -0.20,          'rgba(255, 202, 58, 0.32)', 9);  // Loft
+      // Subtle swing arc zones (orange backswing -> emerald release sweet-spot -> amber loft)
+      arc(Math.PI * 0.68, Math.PI * 1.15, 'rgba(255, 90, 44, 0.26)', 12);
+      arc(Math.PI * 0.30, Math.PI * 0.68, 'rgba(23, 35, 56, 0.08)', 12);
+      arc(-0.22,          Math.PI * 0.30, 'rgba(18, 184, 106, 0.42)', 15);
+      arc(-0.56,          -0.22,          'rgba(255, 196, 46, 0.36)', 12);
 
-      sctx.font = '600 9px ui-monospace, monospace';
-      sctx.fillStyle = '#8b99b2'; sctx.fillText('ARRIÈRE', 12, 66);
-      sctx.fillStyle = '#30e8a1'; sctx.fillText('LÂCHER ✓', cx + R - 18, cy + 16);
-      sctx.fillStyle = '#ffca3a'; sctx.fillText('LOFT', cx + R - 4, cy - 10);
+      // Mini Wii silhouette
+      dctx.strokeStyle = 'rgba(23, 35, 56, 0.22)'; dctx.lineWidth = 10; dctx.lineCap = 'round';
+      dctx.beginPath(); dctx.moveTo(cx, cy + 6); dctx.lineTo(cx, cy + 54); dctx.stroke();
+      dctx.beginPath(); dctx.arc(cx, cy - 16, 12, 0, Math.PI * 2);
+      dctx.fillStyle = 'rgba(23, 35, 56, 0.24)'; dctx.fill();
 
-      // Mini silhouette torso behind shoulder for instant intuition!
-      sctx.strokeStyle = 'rgba(255,255,255,0.16)'; sctx.lineWidth = 6; sctx.lineCap = 'round';
-      sctx.beginPath(); sctx.moveTo(cx, cy + 4); sctx.lineTo(cx, cy + 48); sctx.stroke();
-      sctx.beginPath(); sctx.arc(cx, cy - 12, 8, 0, Math.PI * 2); sctx.fillStyle = 'rgba(255,255,255,0.22)'; sctx.fill();
+      // Live pendulum arm + ball
+      const ang = Math.max(-0.65, Math.min(Math.PI * 1.18, -armPitch));
+      const bx = cx + Math.cos(ang) * R, by = cy + Math.sin(ang) * R;
+      dctx.beginPath(); dctx.moveTo(cx, cy); dctx.lineTo(bx, by);
+      dctx.strokeStyle = holding ? '#ff5a2c' : '#0088ff'; dctx.lineWidth = 7; dctx.stroke();
 
-      const visualAngle = Math.max(-0.65, Math.min(Math.PI * 1.18, -armPitch));
-      const bx = cx + Math.cos(visualAngle) * R;
-      const by = cy + Math.sin(visualAngle) * R;
+      dctx.beginPath(); dctx.arc(bx, by, 15, 0, Math.PI * 2);
+      dctx.fillStyle = holding ? '#ff5a2c' : '#00a8ff'; dctx.fill();
+      dctx.lineWidth = 4; dctx.strokeStyle = '#fff'; dctx.stroke();
 
-      sctx.beginPath(); sctx.moveTo(cx, cy); sctx.lineTo(bx, by);
-      sctx.strokeStyle = holding ? '#ff6a2b' : '#2de2e6'; sctx.lineWidth = 4; sctx.stroke();
-
-      sctx.beginPath(); sctx.arc(bx, by, 10, 0, Math.PI * 2);
-      sctx.fillStyle = holding ? '#ff6a2b' : '#00aaff'; sctx.fill();
-      sctx.lineWidth = 2; sctx.strokeStyle = '#fff'; sctx.stroke();
-
-      sctx.fillStyle = '#dce6f8';
-      sctx.font = '700 10.5px ui-monospace, monospace';
-      const deg = Math.round(armPitch * 180 / Math.PI);
-      sctx.fillText(gyroOn ? `Bras: ${deg}° · Élan: ${Math.max(0, Math.round(forwardDps))}°/s` : 'Active le Gyro ↑', 10, h - 6);
+      // Compact bottom hook curve indicator bar inside circle
+      const hy = h - 30, hw = 74;
+      dctx.beginPath(); dctx.moveTo(w / 2 - hw / 2, hy); dctx.lineTo(w / 2 + hw / 2, hy);
+      dctx.strokeStyle = 'rgba(23, 35, 56, 0.14)'; dctx.lineWidth = 7; dctx.lineCap = 'round'; dctx.stroke();
+      const tx = w / 2 + twistNorm * (hw / 2);
+      dctx.beginPath(); dctx.arc(tx, hy, 7, 0, Math.PI * 2);
+      dctx.fillStyle = Math.abs(twistNorm) < 0.12 ? '#00a8ff' : (twistNorm < 0 ? '#7c3aed' : '#ff5a2c');
+      dctx.fill();
     }
 
     // =========================================================================
-    // 7. PHYSICS & MAIN LOOP
+    // 6. MAIN 60 FPS RENDER + 120 HZ RIGID-BODY PHYSICS LOOP
     // =========================================================================
     const clock = new THREE.Clock();
     const tmpCamPos = new THREE.Vector3(), tmpCamLook = new THREE.Vector3();
-
-    function stepPhysics(dt) {
-      if (phase !== 'rolling' && phase !== 'settle') return;
-
-      if (ballPos.y > BALL_R || ballVel.y !== 0) ballVel.y -= 9.81 * dt;
-      if (!inGutter && ballPos.z > -19.2 && ballPos.y <= BALL_R + 0.01) {
-        const hookFactor = ballPos.z < -10.5 ? 2.15 : 0.42;
-        ballVel.x += ballSpin * hookFactor * dt;
-      }
-      ballPos.addScaledVector(ballVel, dt);
-
-      if (!inGutter && ballPos.y < BALL_R) {
-        ballPos.y = BALL_R;
-        if (ballVel.y < -1.1) {
-          playThump(Math.min(1.0, Math.abs(ballVel.y) / 4.5));
-          shakeAmt = Math.min(0.04, Math.abs(ballVel.y) * 0.008);
-          ballVel.y = -ballVel.y * 0.28;
-        } else {
-          ballVel.y = 0;
-        }
-      }
-
-      const half = LANE_W / 2 - BALL_R * 0.65;
-      if (!inGutter && Math.abs(ballPos.x) > half) {
-        if (bumpersOn) {
-          ballPos.x = Math.sign(ballPos.x) * half;
-          ballVel.x = -ballVel.x * 0.72; ballSpin *= -0.45;
-          playPinHit(0.35);
-        } else {
-          inGutter = true; ballVel.x = 0; ballSpin = 0; ballVel.y = 0;
-          ballPos.x = Math.sign(ballPos.x) * (LANE_W / 2 + 0.12);
-          ballPos.y = BALL_R - 0.04;
-        }
-      }
-
-      setRollSound(Math.hypot(ballVel.x, ballVel.z), !inGutter && ballPos.y <= BALL_R + 0.01 && ballPos.z > -19.8);
-
-      ballMesh.rotation.x += ballVel.z * dt / BALL_R;
-      ballMesh.rotation.z -= (ballVel.x + ballSpin * 0.8) * dt / BALL_R;
-      ballMesh.position.copy(ballPos);
-
-      if (phase === 'rolling' && ballPos.z > -19.5) {
-        trailPts.push(new THREE.Vector3(ballPos.x, Math.max(0.015, ballPos.y - BALL_R + 0.015), ballPos.z));
-        if (trailPts.length > 65) trailPts.shift();
-        trailGeo.setFromPoints(trailPts);
-      }
-
-      if (!inGutter) {
-        for (const p of pins) {
-          if (!p.active) continue;
-          const dx = p.pos.x - ballPos.x, dz = p.pos.z - ballPos.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist < BALL_R + PIN_R && dist > 1e-4 && ballPos.y < 0.42) {
-            const nx = dx / dist, nz = dz / dist;
-            const vDot = ballVel.x * nx + ballVel.z * nz;
-            if (vDot > 0) {
-              const imp = vDot * 1.48;
-              p.vel.x += nx * imp + (Math.random() - 0.5) * 0.8;
-              p.vel.z += nz * imp;
-              p.vel.y += 1.55 + Math.random() * 1.25;
-              p.angVel.set(nz * imp * 3.6, (Math.random() - 0.5) * 6, -nx * imp * 3.6);
-              p.standing = false;
-              ballVel.x -= nx * vDot * 0.11; ballVel.z -= nz * vDot * 0.11;
-              if (!p.hitSounded) { p.hitSounded = true; playPinHit(Math.min(1, imp / 10)); }
-            }
-          }
-        }
-      }
-
-      for (let i = 0; i < pins.length; i++) {
-        const a = pins[i];
-        if (!a.active) continue;
-        if (!a.standing || a.vel.lengthSq() > 0.001) {
-          a.vel.y -= 9.81 * dt;
-          a.pos.addScaledVector(a.vel, dt);
-          a.rot.x += a.angVel.x * dt; a.rot.y += a.angVel.y * dt; a.rot.z += a.angVel.z * dt;
-          if (a.pos.y < 0.045) {
-            a.pos.y = 0.045; a.vel.y = -a.vel.y * 0.25;
-            a.vel.x *= 0.88; a.vel.z *= 0.88; a.angVel.multiplyScalar(0.86);
-          }
-          a.mesh.position.copy(a.pos); a.mesh.rotation.copy(a.rot);
-        }
-        for (let j = i + 1; j < pins.length; j++) {
-          const b = pins[j];
-          if (!b.active) continue;
-          const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-          const dist = Math.hypot(dx, dz);
-          if (dist < PIN_R * 2.22 && dist > 1e-4) {
-            const nx = dx / dist, nz = dz / dist;
-            const rel = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
-            if (rel > 0.26) {
-              const jImp = rel * 0.86;
-              b.vel.x += nx * jImp; b.vel.z += nz * jImp; b.vel.y += 0.95;
-              b.angVel.set(nz * jImp * 3.8, (Math.random() - 0.5) * 4, -nx * jImp * 3.8);
-              a.vel.x -= nx * jImp * 0.45; a.vel.z -= nz * jImp * 0.45;
-              b.standing = false; a.standing = false;
-              if (!b.hitSounded) { b.hitSounded = true; playPinHit(Math.min(0.85, jImp / 8)); }
-            }
-          }
-        }
-      }
-
-      if (phase === 'rolling' && ballPos.z < -20.2) { phase = 'settle'; settleTimer = 1.6; }
-      else if (phase === 'settle') { settleTimer -= dt; if (settleTimer <= 0) finishRoll(); }
-    }
 
     function animate() {
       requestAnimationFrame(animate);
@@ -1275,51 +859,46 @@
       const tNow = performance.now() * 0.001;
       const st = ctrl.state;
 
-      padDot.classList.toggle('ok', st.connected || st.gyroConnected);
-      padTxt.textContent = st.connected ? 'Quest 3 connecté' : 'Mode clavier';
-      gyroHz.textContent = st.gyroConnected ? `Gyro: ${st.imu.rateHz} Hz` : 'Gyro: OFF';
-      calPill.textContent = st.imu.calibrated ? 'Calibré ✓' : 'À calibrer';
-      calPill.classList.toggle('ok', st.imu.calibrated);
+      if (st.gyroConnected) {
+        gyroLbl.textContent = `${st.imu.rateHz || 500} Hz`;
+      } else if (st.connected) {
+        gyroDot.classList.add('ok');
+      }
 
       const armPitch = st.imu.armPitch;
-      const fwdDps = st.imu.forwardSwingDps;
       const rollRad = st.imu.wristRoll;
-
-      const pitchDeg = Math.round(armPitch * 180 / Math.PI);
       const deadRoll = Math.abs(rollRad) < 0.10 ? 0 : (rollRad - Math.sign(rollRad) * 0.10);
       const twistNorm = Math.max(-1, Math.min(1, -deadRoll * 0.90));
-      const twistDeg = Math.round(twistNorm * 45);
 
-      liveDegEl.textContent = st.gyroConnected ? `Bras: ${pitchDeg}° · Poignet: ${twistDeg > 0 ? '+' : ''}${twistDeg}°` : 'Bras: --° · Poignet: --°';
-      twistDot.style.left = `${50 + twistNorm * 46}%`;
-      twistVal.textContent = Math.abs(twistDeg) < 3 ? 'Droit (0°)' : (twistDeg < 0 ? `Hook Gauche (${twistDeg}°)` : `Hook Droite (+${twistDeg}°)`);
+      // Dial visible only when aiming (not rolling/sweeping!)
+      dialWrap.classList.toggle('hidden', phase !== 'aim' && calStage === null);
+      if (phase === 'aim' || calStage !== null) {
+        drawDial(st.gyroConnected ? armPitch : (kbCharging ? -1.1 + kbCharge * 1.4 : -0.45), st.holding || kbCharging, twistNorm);
+      }
 
       if (calStage !== null) {
-        document.getElementById('cal-live-pitch').textContent = `${pitchDeg}°`;
-        document.getElementById('cal-live-roll').textContent = `${twistDeg > 0 ? '+' : ''}${twistDeg}°`;
-        document.getElementById('cal-live-dps').textContent = `${Math.round(fwdDps)}°/s`;
-        // Pulse the ghost guide halo!
         const pulse = 1 + Math.sin(tNow * 5) * 0.12;
-        ghostHalo.scale.set(pulse, pulse, 1);
+        gfx.ghostHalo.scale.set(pulse, pulse, 1);
       }
 
-      // Color wrist ring dynamically with twist hook
+      // Dynamic wrist-ring hook color
       if (Math.abs(twistNorm) < 0.12) {
-        wristMat.color.setHex(0x2de2e6); wristMat.emissive.setHex(0x128a94);
+        gfx.wristMat.color.setHex(0x00c8ff); gfx.wristMat.emissive.setHex(0x0088cc);
       } else if (twistNorm < 0) {
-        wristMat.color.setHex(0x8866ff); wristMat.emissive.setHex(0x4a22bb);
+        gfx.wristMat.color.setHex(0x8855ff); gfx.wristMat.emissive.setHex(0x4b1cc8);
       } else {
-        wristMat.color.setHex(0xff6a2b); wristMat.emissive.setHex(0x9a3008);
+        gfx.wristMat.color.setHex(0xff5a2c); gfx.wristMat.emissive.setHex(0xa82806);
       }
 
-      drawSwingVisualizer(st.gyroConnected ? armPitch : (kbCharging ? -1.1 + kbCharge * 1.4 : -0.45), st.holding || kbCharging, fwdDps, st.gyroConnected);
+      // Mannequin opacity & placement
+      const isSide = (calStage !== null || viewMode === 'side');
+      const opBody = (viewMode === 'first' && calStage === null) ? 0.08 : (isSide ? 0.98 : 0.78);
+      gfx.jerseyMat.opacity = opBody;
+      gfx.pantsMat.opacity = opBody;
+      gfx.skinMat.opacity = (viewMode === 'first' && calStage === null) ? 0.18 : 0.96;
 
-      // Update Mannequin position & posture!
-      const isSideProfile = (calStage !== null || viewMode === 'side');
-      bodyMat.opacity = (viewMode === 'first' && calStage === null) ? 0.12 : (isSideProfile ? 0.96 : 0.72);
-      limbMat.opacity = (viewMode === 'first' && calStage === null) ? 0.25 : 0.94;
-      mannequin.position.set(aimX, 0, 1.48);
-      mannequin.rotation.y = -baseAngle;
+      gfx.mannequin.position.set(aimX, 0, 1.48);
+      gfx.mannequin.rotation.y = -baseAngle;
 
       if (phase === 'aim') {
         if (calStage === null) {
@@ -1327,123 +906,170 @@
           if (keys['ArrowLeft'] || keys['KeyA']) move = -1;
           if (keys['ArrowRight'] || keys['KeyD']) move = 1;
           if (!st.holding) {
-            aimX = Math.max(-LANE_W * 0.42, Math.min(LANE_W * 0.42, aimX + move * 0.95 * dt));
+            aimX = Math.max(-HALF_LANE * 0.78, Math.min(HALF_LANE * 0.78, aimX + move * 0.92 * dt));
           }
           let angMove = 0;
           if (st.left.xBtn || st.left.grip || keys['KeyQ']) angMove -= 1;
           if (st.left.yBtn || st.left.trigger > 0.3 || keys['KeyE']) angMove += 1;
-          baseAngle = Math.max(-0.24, Math.min(0.24, baseAngle + angMove * 0.42 * dt));
+          baseAngle = Math.max(-0.22, Math.min(0.22, baseAngle + angMove * 0.40 * dt));
         }
 
-        // Physically-accurate 16-point curved aim + hook trajectory preview!
-        const refSpeed = 11.2;
-        let px = aimX + 0.16 * handSign, pz = 0.62;
-        let vx = Math.sin(baseAngle) * refSpeed, vz = -Math.cos(baseAngle) * refSpeed;
-        const previewSpin = st.gyroConnected ? twistNorm * 4.2 : 0;
-        const simDt = 0.085;
-        for (let i = 0; i < aimDots.length; i++) {
-          const hf = pz < -10.5 ? 2.15 : 0.42;
-          vx += previewSpin * hf * simDt;
-          px += vx * simDt; pz += vz * simDt;
-          aimDots[i].position.set(px, 0.006, pz);
-          aimDots[i].visible = (calStage === null && Math.abs(px) < LANE_W * 0.55);
-          aimDots[i].material.color.setHex(st.holding ? 0xff8a3d : 0x2de2e6);
+        // Exact Oil/Dry Skid-Hook-Roll predicted curved chevron path!
+        const predPts = predictLanePath(
+          aimX + 0.16 * handSign, 0.45, 11.2, baseAngle,
+          st.gyroConnected ? twistNorm : 0, gfx.aimDots.length
+        );
+        for (let i = 0; i < gfx.aimDots.length; i++) {
+          const d = gfx.aimDots[i];
+          if (calStage !== null || i >= predPts.length) { d.visible = false; continue; }
+          const pt = predPts[i];
+          d.visible = true;
+          d.position.set(pt.x, 0.005, pt.z);
+          if (i + 1 < predPts.length) {
+            const nx = predPts[i + 1].x - pt.x, nz = predPts[i + 1].z - pt.z;
+            d.rotation.y = Math.atan2(-nx, -nz);
+          }
+          d.material.color.setHex(st.holding ? 0xff6b35 : 0x00a8ff);
         }
 
-        // 1:1 Mannequin Bowling Arm + Wrist Twist!
-        // armPitch: -PI/2 = hanging down (rotX = 0), 0 = horizontal forward (rotX = +PI/2), -135° = backswing (rotX = -PI/4)
+        // 1:1 Articulated Mannequin Arm + Wrist Twist
         const targetRotX = st.gyroConnected
           ? Math.max(-1.15, Math.min(2.65, armPitch + Math.PI / 2))
           : (kbCharging ? -0.35 + kbCharge * 1.45 : 0.65);
 
-        bowlShoulder.rotation.x += (targetRotX - bowlShoulder.rotation.x) * 0.40;
-        bowlShoulder.rotation.z = -0.06 * handSign; // natural slight clearance outside hip
-        wristGroup.rotation.y += ((st.gyroConnected ? rollRad : 0) - wristGroup.rotation.y) * 0.35;
+        gfx.bowlShoulder.rotation.x += (targetRotX - gfx.bowlShoulder.rotation.x) * 0.42;
+        gfx.bowlShoulder.rotation.z = -0.06 * handSign;
+        gfx.wristGroup.rotation.y += ((st.gyroConnected ? rollRad : 0) - gfx.wristGroup.rotation.y) * 0.36;
 
-        // Subtle torso athletic lean + off-arm counterweight (upright during calibration!)
-        const lean = calStage !== null ? 0 : (st.holding ? -0.18 : -0.06);
-        upperBody.rotation.x += (lean - upperBody.rotation.x) * 0.14;
-        offArmPivot.rotation.z += ((0.28 + (st.holding ? 0.22 : 0)) * handSign - offArmPivot.rotation.z) * 0.12;
-        offArmPivot.rotation.x += ((-bowlShoulder.rotation.x * 0.25) - offArmPivot.rotation.x) * 0.12;
+        const lean = calStage !== null ? 0 : (st.holding ? -0.18 : -0.05);
+        gfx.upperBody.rotation.x += (lean - gfx.upperBody.rotation.x) * 0.14;
+        gfx.offArmPivot.rotation.z += ((0.26 + (st.holding ? 0.24 : 0)) * handSign - gfx.offArmPivot.rotation.z) * 0.12;
+        gfx.offArmPivot.rotation.x += ((-gfx.bowlShoulder.rotation.x * 0.24) - gfx.offArmPivot.rotation.x) * 0.12;
 
-        // Lock bowling ball right into mannequin's 3D hand with 0-frame lag!
-        mannequin.updateMatrixWorld(true);
+        // Lock bowling ball right into mannequin's hand with 0 lag
+        gfx.mannequin.updateMatrixWorld(true);
         const handBallPos = new THREE.Vector3(0, -0.11, 0.02);
-        wristGroup.localToWorld(handBallPos);
+        gfx.wristGroup.localToWorld(handBallPos);
         handBallPos.y = Math.max(BALL_R, handBallPos.y);
-        ballMesh.position.copy(handBallPos);
-        ballMesh.quaternion.setFromRotationMatrix(wristGroup.matrixWorld);
-        ballMat.emissive.setHex(st.holding ? 0x331600 : 0x000000);
-
-        // Live Phase Hint
-        if (!st.gyroConnected) {
-          phaseEl.className = 'wii-phase';
-          phaseEl.textContent = '1. Active le Gyro ↑ (ou Espace au clavier)';
-        } else if (calStage !== null) {
-          phaseEl.className = 'wii-phase sweet';
-          phaseEl.textContent = '🎯 Mode Calibration Mannequin actif';
-        } else if (!st.holding) {
-          phaseEl.className = 'wii-phase';
-          phaseEl.textContent = 'Maintiens Gâchette R2 pour saisir la boule';
-        } else if (armPitch > -0.45 && armPitch < 0.35 && fwdDps > 35) {
-          phaseEl.className = 'wii-phase sweet';
-          phaseEl.textContent = '⚡ ZONE IDÉALE — RELÂCHE R2 !';
-        } else if (armPitch <= -0.45) {
-          phaseEl.className = 'wii-phase grab';
-          phaseEl.textContent = '← BACKSWING · Balance vers l’avant !';
-        } else {
-          phaseEl.className = 'wii-phase grab';
-          phaseEl.textContent = 'Recule le bras puis balance vers l’avant';
-        }
+        gfx.ballMesh.position.copy(handBallPos);
+        gfx.ballMesh.quaternion.setFromRotationMatrix(gfx.wristGroup.matrixWorld);
+        gfx.ballMat.emissive.setHex(st.holding ? 0x2a1000 : 0x000000);
+        phys.holdBallAt(handBallPos.x, handBallPos.y, handBallPos.z);
 
         if (kbCharging) kbCharge = Math.min(1.0, kbCharge + dt * 0.9);
       } else {
-        // Smooth follow-through pose while watching the ball roll!
-        ballMat.emissive.setHex(0x000000);
+        gfx.ballMat.emissive.setHex(0x000000);
         if (followThroughTimer > 0) {
           followThroughTimer -= dt;
-          bowlShoulder.rotation.x += (2.05 - bowlShoulder.rotation.x) * 0.12;
-          upperBody.rotation.x += (-0.28 - upperBody.rotation.x) * 0.10;
+          gfx.bowlShoulder.rotation.x += (2.05 - gfx.bowlShoulder.rotation.x) * 0.12;
+          gfx.upperBody.rotation.x += (-0.28 - gfx.upperBody.rotation.x) * 0.10;
         }
       }
 
-      stepPhysics(dt);
+      // Step 120 Hz Rigid-Body Physics!
+      if (phase === 'rolling' || phase === 'settling') {
+        phys.step(dt);
+        const b = phys.ballBody;
+        gfx.ballMesh.position.set(b.position.x, b.position.y, b.position.z);
+        gfx.ballMesh.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
 
-      // Camera positioning (auto-swings to 3/4 Side Profile during Calibration so mannequin is front-and-center!)
+        const speedHoriz = Math.hypot(b.velocity.x, b.velocity.z);
+        const onWood = !phys.inGutter && b.position.y <= BALL_R + 0.015 && b.position.z > -19.4;
+        setRollRumble(speedHoriz, onWood, phys.inGutter && b.position.z > -19.8);
+
+        if (phase === 'rolling' && b.position.z > -19.3) {
+          gfx.trailPts.push(new THREE.Vector3(b.position.x, Math.max(0.014, b.position.y - BALL_R + 0.014), b.position.z));
+          if (gfx.trailPts.length > 70) gfx.trailPts.shift();
+          gfx.trailGeo.setFromPoints(gfx.trailPts);
+        }
+
+        // Transition from rolling -> settling once ball reaches pin deck / pit (or stalls)
+        if (phase === 'rolling' && (b.position.z < HEADPIN_Z - 0.6 || (b.position.z < -2 && speedHoriz < 0.35))) {
+          phase = 'settling';
+          settleQuietTime = 0;
+          settleElapsed = 0;
+        } else if (phase === 'settling') {
+          settleElapsed += dt;
+          if (!phys.arePinsMoving() && settleElapsed > 0.75) settleQuietTime += dt;
+          else settleQuietTime = 0;
+          // Wait for dramatic wobbling pins to finish falling or recover (max 3.6s)!
+          if (settleQuietTime > 0.55 || settleElapsed > 3.6) concludeRoll();
+        }
+      } else if (phase === 'sweep') {
+        // Animated 3D Pinsetter Sweeper Bar clearing knocked pins & resetting rack!
+        sweepProgress += dt * 1.25;
+        const p = sweepProgress;
+        if (p < 0.25) {
+          // Drop down in front of headpin
+          const k = p / 0.25;
+          gfx.sweeperGroup.position.set(0, 0.95 - k * 0.85, HEADPIN_Z + 0.48);
+        } else if (p < 0.65) {
+          // Sweep back across deck into pit
+          const k = (p - 0.25) / 0.40;
+          gfx.sweeperGroup.position.set(0, 0.10, HEADPIN_Z + 0.48 - k * 1.75);
+        } else if (p < 0.72) {
+          // Reset pins cleanly behind sweeper
+          if (!phys._sweptThisCycle) {
+            phys.resetPins(pendingOnlyStanding);
+            phys._sweptThisCycle = true;
+          }
+        } else if (p < 1.0) {
+          // Lift back up into hood
+          const k = (p - 0.72) / 0.28;
+          gfx.sweeperGroup.position.set(0, 0.10 + k * 0.85, HEADPIN_Z + 0.48);
+        } else {
+          phys._sweptThisCycle = false;
+          gfx.sweeperGroup.position.set(0, 0.95, HEADPIN_Z + 0.48);
+          resetBallToApproach();
+        }
+      }
+
+      // Sync all 10 3D pin meshes directly to Cannon rigid bodies!
+      for (let i = 0; i < phys.pins.length; i++) {
+        const p = phys.pins[i];
+        const m = gfx.pinMeshes[i];
+        m.visible = p.active;
+        if (p.active) {
+          m.position.set(p.body.position.x, p.body.position.y, p.body.position.z);
+          m.quaternion.set(p.body.quaternion.x, p.body.quaternion.y, p.body.quaternion.z, p.body.quaternion.w);
+        }
+      }
+
+      gfx.stepConfetti(dt);
+
+      // Smooth Cinematic Wii Sports Camera!
       if (calStage !== null || (phase === 'aim' && viewMode === 'side')) {
         tmpCamPos.set(aimX + 1.55 * handSign, 1.24, 2.02);
         tmpCamLook.set(aimX, 1.02, 1.25);
-      } else if (phase === 'rolling' || phase === 'settle') {
-        const followZ = Math.max(-13.8, ballPos.z + 3.15);
-        tmpCamPos.set(ballPos.x * 0.35, 1.32, followZ);
-        tmpCamLook.set(ballPos.x * 0.42, 0.24, Math.min(-18.2, ballPos.z - 4.0));
+      } else if (phase === 'rolling' || phase === 'settling') {
+        const bz = phys.ballBody.position.z;
+        const bx = phys.ballBody.position.x;
+        const followZ = Math.max(-13.8, bz + 3.25);
+        tmpCamPos.set(bx * 0.30, 1.28, followZ);
+        tmpCamLook.set(bx * 0.25, 0.24, Math.min(HEADPIN_Z - 0.3, bz - 4.0));
+      } else if (phase === 'sweep') {
+        tmpCamPos.set(0, 1.38, -14.2);
+        tmpCamLook.set(0, 0.25, HEADPIN_Z - 0.3);
       } else if (viewMode === 'first') {
         tmpCamPos.set(aimX + 0.05 * handSign, 1.52, 1.88);
-        tmpCamLook.set(aimX + Math.sin(baseAngle) * 5, 0.32, -8.5);
+        tmpCamLook.set(aimX + Math.sin(baseAngle) * 5, 0.34, -8.5);
       } else {
-        // Classic Wii Sports 3rd-person over-the-shoulder view!
-        tmpCamPos.set(aimX + 0.28 * handSign, 1.58, 3.25);
-        tmpCamLook.set(aimX * 0.6 + Math.sin(baseAngle) * 4, 0.56, -8.5);
+        tmpCamPos.set(aimX + 0.28 * handSign, 1.58, 3.28);
+        tmpCamLook.set(aimX * 0.55 + Math.sin(baseAngle) * 4, 0.54, -8.5);
       }
 
       if (shakeAmt > 0.001) {
         tmpCamPos.x += (Math.random() - 0.5) * shakeAmt;
         tmpCamPos.y += (Math.random() - 0.5) * shakeAmt;
-        shakeAmt *= 0.88;
+        shakeAmt *= 0.87;
       }
-      camera.position.lerp(tmpCamPos, 0.10);
-      camera.lookAt(tmpCamLook);
+      gfx.camera.position.lerp(tmpCamPos, 0.095);
+      gfx.camera.lookAt(tmpCamLook);
 
-      renderer.render(scene, camera);
+      gfx.renderer.render(gfx.scene, gfx.camera);
     }
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    applyHandedness();
+    gfx.applyHandedness(handSign);
     newGame();
     animate();
   </script>
