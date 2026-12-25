@@ -2,30 +2,17 @@
  * quest3-xiao-sdk.js — Zero-dependency Browser SDK for Meta Quest 3 Touch Plus controllers
  * connected via Seeed Studio XIAO nRF52840 (QuestPad DS4 mode).
  *
- * Works in ANY web project (Three.js, Canvas, React, Vue, Vite, plain HTML):
- *   import { Quest3Controller } from './quest3-xiao-sdk.js';
- *   const ctrl = new Quest3Controller();
- *   ctrl.start();
- *   await ctrl.connectGyro(); // 1 user click -> 500 Hz 6-axis Gyro + Accel via WebHID!
- *
- * Exposes:
- *   ctrl.state.connected       boolean (Gamepad API connected)
- *   ctrl.state.gyroConnected   boolean (WebHID 500 Hz IMU connected)
- *   ctrl.state.left            { x, y, trigger, grip, xBtn, yBtn, menu, stickClick }
- *   ctrl.state.right           { x, y, trigger, grip, a, b, meta, stickClick }
- *   ctrl.state.imu             { gyro: [gx,gy,gz] (°/s), accel: [ax,ay,az] (g),
- *                                quat: [x,y,z,w], euler: { pitch, yaw, roll },
- *                                swingSpeed (°/s), rateHz }
- *
- * Events (ctrl.on(event, fn)):
- *   'update'  (state)  — every animation frame
- *   'throw'   ({ speed, aimAngle, spin, peakGyro, peakAccel }) — fired when releasing R2/L2 after a swing!
- *   'button'  ({ name, pressed })
+ * Features:
+ *   - Gamepad API polling for BOTH Left & Right controllers (sticks, triggers, grips, buttons)
+ *   - 500 Hz 6-axis Gyroscope + Accelerometer via WebHID (DS4 report 0x01)
+ *   - Gravity-locked 6-axis Complementary Filter (drift-free pitch & roll + recenterable yaw)
+ *   - Wii-Sports-style pendulum arm swing, wrist-twist spin, loft & release detection!
  */
 
 export class Quest3Controller {
   constructor(options = {}) {
     this.deadzone = options.deadzone ?? 0.06;
+    this.invertPitch = !!options.invertPitch;
     this.listeners = new Map();
     this._running = false;
     this._raf = 0;
@@ -35,28 +22,38 @@ export class Quest3Controller {
     this._lastHzTs = performance.now();
     this._prevButtons = {};
 
-    // Quaternion [x, y, z, w]
-    this._q = [0, 0, 0, 1];
-    // Swing / throw tracker (active while holding R2 trigger or R1 grip)
+    // 6-axis gravity-fused Euler state (radians)
+    this._pitch = 0;     // -PI/2 = arm pointing down/back, 0 = horizontal forward, +PI/2 = pointing up
+    this._roll = 0;      // wrist twist (- = hook left, + = hook right)
+    this._yaw = 0;       // horizontal aim heading (recenterable via recenter())
+    this._pitchOffset = 0;
+    this._rollOffset = 0;
+
+    // Swing / throw tracking while holding R2/R1/L2/L1
     this._holding = false;
-    this._peakPitchRate = 0;
-    this._peakYawRate = 0;
-    this._peakRollRate = 0;
-    this._peakAccelMag = 0;
-    this._holdSamples = [];
+    this._samples = [];
+    this._maxBackswingPitch = 0;
+    this._smoothPitchVel = 0;
+    this._smoothRollVel = 0;
+    this._smoothYawVel = 0;
 
     this.state = {
       connected: false,
       gyroConnected: false,
       id: '',
+      holding: false,
       left:  { x: 0, y: 0, trigger: 0, grip: false, xBtn: false, yBtn: false, menu: false, stickClick: false },
       right: { x: 0, y: 0, trigger: 0, grip: false, a: false, b: false, meta: false, stickClick: false },
       imu: {
-        gyro: [0, 0, 0],
-        accel: [0, 0, 1],
+        gyro: [0, 0, 0],     // deg/s [pitchRate, yawRate, rollRate] in DS4 frame
+        accel: [0, 1, 0],    // g [right, up, back]
         quat: [0, 0, 0, 1],
         euler: { pitch: 0, yaw: 0, roll: 0 },
-        swingSpeed: 0,
+        armPitch: 0,         // gravity-referenced arm pitch (rad)
+        wristRoll: 0,        // gravity-referenced wrist roll (rad)
+        forwardSwingDps: 0,  // instantaneous forward bowling swing velocity (+ = swinging forward!)
+        swingSpeed: 0,       // total angular speed (deg/s)
+        backswingDepth: 0,   // 0..1 how far back the player pulled during current hold
         rateHz: 0,
       },
     };
@@ -74,7 +71,6 @@ export class Quest3Controller {
     for (const fn of set) fn(payload);
   }
 
-  /** Start polling Gamepad API every frame. */
   start() {
     if (this._running) return;
     this._running = true;
@@ -93,17 +89,15 @@ export class Quest3Controller {
     if (this._raf) cancelAnimationFrame(this._raf);
   }
 
-  /** Reset 3DoF gyro orientation to neutral forward. */
+  /** Recenter horizontal yaw and zero subtle resting roll offset. */
   recenter() {
-    this._q = [0, 0, 0, 1];
-    this.state.imu.quat = [0, 0, 0, 1];
-    this.state.imu.euler = { pitch: 0, yaw: 0, roll: 0 };
+    this._yaw = 0;
+    this._rollOffset = this._roll;
+    this._pitchOffset = 0;
+    this.state.imu.euler.yaw = 0;
   }
 
-  /**
-   * Connect 500 Hz 6-axis Gyroscope & Accelerometer via WebHID (must be called from a click event).
-   * Automatically filters for QuestPad DS4 mode (0x054C:0x09CC).
-   */
+  /** Connect 500 Hz 6-axis Gyro + Accel via WebHID (call inside a button click handler). */
   async connectGyro() {
     if (!navigator.hid) {
       throw new Error('WebHID non supporté dans ce navigateur (utilise Chrome, Edge ou Arc).');
@@ -131,74 +125,106 @@ export class Quest3Controller {
 
   _handleDs4Imu(dv) {
     // DS4 USB report 0x01 (without report ID byte):
-    //   gyro xyz:  int16 LE at bytes 12, 14, 16 (16.384 LSB per deg/s)
-    //   accel xyz: int16 LE at bytes 18, 20, 22 (8192 LSB per g)
-    const gx = dv.getInt16(12, true) / 16.384;
-    const gy = dv.getInt16(14, true) / 16.384;
-    const gz = dv.getInt16(16, true) / 16.384;
+    //   gyro  xyz: int16 LE at 12, 14, 16 (16.384 LSB per deg/s)
+    //   accel xyz: int16 LE at 18, 20, 22 (8192 LSB per g)
+    // DS4 axes: +X right, +Y up, +Z toward player.
+    const gx = dv.getInt16(12, true) / 16.384; // +gx = tipping nose UP (forward bowling swing!)
+    const gy = dv.getInt16(14, true) / 16.384; // +gy = turning nose LEFT (CCW from above)
+    const gz = dv.getInt16(16, true) / 16.384; // +gz = rolling left side down (CCW twist)
     const ax = dv.getInt16(18, true) / 8192.0;
     const ay = dv.getInt16(20, true) / 8192.0;
     const az = dv.getInt16(22, true) / 8192.0;
 
     const now = performance.now();
-    if (this._lastImuTs !== null) {
-      const dt = Math.min((now - this._lastImuTs) / 1000, 0.05);
-      this._integrateGyro(gx, gy, gz, dt);
-    }
+    const dt = this._lastImuTs === null ? 0.002 : Math.min((now - this._lastImuTs) / 1000, 0.04);
     this._lastImuTs = now;
     this._pktCount++;
 
-    const swingSpeed = Math.hypot(gx, gy, gz);
-    this.state.imu.gyro = [gx, gy, gz];
-    this.state.imu.accel = [ax, ay, az];
-    this.state.imu.swingSpeed = swingSpeed;
-    this.state.imu.quat = [...this._q];
-    this.state.imu.euler = this._quatToEuler(this._q);
+    const rad = Math.PI / 180;
+    const amag = Math.hypot(ax, ay, az);
 
-    // Track rolling swing window while holding trigger/grip (last 220ms)
+    // 1. Integrate gyro angles
+    this._pitch += gx * rad * dt;
+    this._yaw   += gy * rad * dt;
+    this._roll  += gz * rad * dt;
+
+    // 2. Gravity-locked complementary filter when acceleration is near 1g (prevents drift!)
+    if (amag > 0.65 && amag < 1.45) {
+      const accPitch = Math.atan2(-az, ay);
+      const accRoll = Math.atan2(ax, Math.hypot(ay, az));
+      const alpha = 0.96; // trust fast 500 Hz gyro, gently pull to gravity
+      this._pitch = this._lerpAngle(accPitch, this._pitch, alpha);
+      this._roll  = this._lerpAngle(accRoll, this._roll, alpha);
+    }
+
+    // Clamp yaw gently toward center only when stationary & not holding
+    if (!this._holding && Math.hypot(gx, gy, gz) < 4) {
+      this._yaw *= (1 - 0.15 * dt);
+    }
+    this._yaw = Math.max(-1.4, Math.min(1.4, this._yaw));
+
+    // Smooth angular rates for clean UI + throw velocity
+    this._smoothPitchVel = this._smoothPitchVel * 0.72 + gx * 0.28;
+    this._smoothYawVel   = this._smoothYawVel * 0.72 + gy * 0.28;
+    this._smoothRollVel  = this._smoothRollVel * 0.72 + gz * 0.28;
+
+    const pSign = this.invertPitch ? -1 : 1;
+    const armPitch = pSign * (this._pitch - this._pitchOffset);
+    const wristRoll = this._roll - this._rollOffset;
+    const fwdSwingDps = pSign * this._smoothPitchVel;
+
+    const imu = this.state.imu;
+    imu.gyro = [gx, gy, gz];
+    imu.accel = [ax, ay, az];
+    imu.euler = { pitch: armPitch, yaw: this._yaw, roll: wristRoll };
+    imu.armPitch = armPitch;
+    imu.wristRoll = wristRoll;
+    imu.forwardSwingDps = fwdSwingDps;
+    imu.swingSpeed = Math.hypot(gx, gy, gz);
+    imu.quat = this._eulerToQuat(armPitch, this._yaw, wristRoll);
+
+    // Track swing history while holding the ball!
     if (this._holding) {
-      const amag = Math.hypot(ax, ay, az);
-      this._holdSamples.push({ t: now, gx, gy, gz, amag, yaw: this.state.imu.euler.yaw });
-      const cutoff = now - 260;
-      while (this._holdSamples.length > 0 && this._holdSamples[0].t < cutoff) {
-        this._holdSamples.shift();
+      if (armPitch < this._maxBackswingPitch) this._maxBackswingPitch = armPitch;
+      imu.backswingDepth = Math.min(1, Math.max(0, (-this._maxBackswingPitch - 0.2) / 1.25));
+      this._samples.push({
+        t: now,
+        gx: pSign * gx, gy, gz,
+        amag,
+        pitch: armPitch,
+        yaw: this._yaw,
+        roll: wristRoll,
+      });
+      const cutoff = now - 240;
+      while (this._samples.length > 0 && this._samples[0].t < cutoff) {
+        this._samples.shift();
       }
-      if (Math.abs(gx) > Math.abs(this._peakPitchRate)) this._peakPitchRate = gx;
-      if (Math.abs(gy) > Math.abs(this._peakYawRate)) this._peakYawRate = gy;
-      if (Math.abs(gz) > Math.abs(this._peakRollRate)) this._peakRollRate = gz;
-      if (amag > this._peakAccelMag) this._peakAccelMag = amag;
+    } else {
+      imu.backswingDepth *= 0.9;
     }
   }
 
-  _integrateGyro(gxDeg, gyDeg, gzDeg, dt) {
-    const rad = Math.PI / 180;
-    const wx = gxDeg * rad, wy = gyDeg * rad, wz = gzDeg * rad;
-    const mag = Math.hypot(wx, wy, wz);
-    if (mag < 1e-4) return;
-    const half = 0.5 * mag * dt;
-    const s = Math.sin(half) / mag;
-    const dq = [wx * s, wy * s, wz * s, Math.cos(half)];
-    const [ax, ay, az, aw] = this._q;
-    const [bx, by, bz, bw] = dq;
-    let nx = aw * bx + ax * bw + ay * bz - az * by;
-    let ny = aw * by - ax * bz + ay * bw + az * bx;
-    let nz = aw * bz + ax * by - ay * bx + az * bw;
-    let nw = aw * bw - ax * bx - ay * by - az * bz;
-    const inv = 1 / Math.hypot(nx, ny, nz, nw);
-    this._q = [nx * inv, ny * inv, nz * inv, nw * inv];
+  _lerpAngle(target, current, keepCurrentWeight) {
+    let diff = target - current;
+    while (diff > Math.PI) diff -= 2 * Math.PI;
+    while (diff < -Math.PI) diff += 2 * Math.PI;
+    return current + diff * (1 - keepCurrentWeight);
   }
 
-  _quatToEuler([x, y, z, w]) {
-    const sinp = 2 * (w * x - y * z);
-    const pitch = Math.abs(sinp) >= 1 ? Math.sign(sinp) * Math.PI / 2 : Math.asin(sinp);
-    const yaw = Math.atan2(2 * (w * y + z * x), 1 - 2 * (x * x + y * y));
-    const roll = Math.atan2(2 * (w * z + x * y), 1 - 2 * (z * z + x * x));
-    return { pitch, yaw, roll };
+  _eulerToQuat(pitch, yaw, roll) {
+    // YXZ intrinsic order (yaw -> pitch -> roll)
+    const c1 = Math.cos(yaw * 0.5), s1 = Math.sin(yaw * 0.5);
+    const c2 = Math.cos(pitch * 0.5), s2 = Math.sin(pitch * 0.5);
+    const c3 = Math.cos(roll * 0.5), s3 = Math.sin(roll * 0.5);
+    return [
+      c1 * s2 * c3 + s1 * c2 * s3,
+      s1 * c2 * c3 - c1 * s2 * s3,
+      c1 * c2 * s3 - s1 * s2 * c3,
+      c1 * c2 * c3 + s1 * s2 * s3,
+    ];
   }
 
-  _dz(v) {
-    return Math.abs(v) < this.deadzone ? 0 : v;
-  }
+  _dz(v) { return Math.abs(v) < this.deadzone ? 0 : v; }
 
   _pollGamepad() {
     const pads = Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(Boolean);
@@ -243,48 +269,100 @@ export class Quest3Controller {
       }
     }
 
-    // Detect bowling / motion throw gesture (hold R2 trigger or R1 grip -> swing -> release!)
-    const nowHolding = R.trigger > 0.45 || R.grip || L.trigger > 0.45 || L.grip;
+    // Grab / Swing / Release (Wii Sports style: hold R2 trigger or R1 grip!)
+    const nowHolding = R.trigger > 0.35 || R.grip;
+    this.state.holding = nowHolding;
+
     if (nowHolding && !this._holding) {
       this._holding = true;
-      this._peakPitchRate = 0;
-      this._peakYawRate = 0;
-      this._peakRollRate = 0;
-      this._peakAccelMag = 0;
-      this._holdSamples = [];
+      this._samples = [];
+      this._maxBackswingPitch = this.state.imu.armPitch;
       this._emit('grab', this.state);
     } else if (!nowHolding && this._holding) {
       this._holding = false;
-      // Compute recent swing energy over the last 260ms before release
-      let maxSwing = 0, spinSum = 0, yawSum = 0, maxAccel = 1.0;
-      for (const s of this._holdSamples) {
-        const spd = Math.hypot(s.gx, s.gy, s.gz);
-        if (spd > maxSwing) maxSwing = spd;
-        spinSum += s.gz;
-        yawSum += s.gy;
-        if (s.amag > maxAccel) maxAccel = s.amag;
-      }
-      const n = Math.max(1, this._holdSamples.length);
-      const avgSpin = spinSum / n;
-      const avgYaw = yawSum / n;
-      // Normalized throw power 0..1 (either from real gyro swing or fallback speed)
-      const gyroPower = Math.min(1.0, Math.max(0.0, (maxSwing - 25) / 360));
-      const accelBoost = Math.min(0.4, Math.max(0.0, (maxAccel - 1.15) * 0.25));
-      const speed = this.state.gyroConnected ? Math.min(1.0, Math.max(0.28, gyroPower + accelBoost)) : 0.72;
-      const spin = this.state.gyroConnected ? Math.max(-1, Math.min(1, avgSpin / 220)) : R.x;
-      const aimAngle = this.state.gyroConnected
-        ? Math.max(-0.45, Math.min(0.45, -this.state.imu.euler.yaw * 0.65 - (avgYaw / 900)))
-        : R.x * 0.22;
-
-      this._emit('throw', {
-        speed,
-        spin,
-        aimAngle,
-        peakGyroDps: maxSwing,
-        peakAccelG: maxAccel,
-        usedGyro: this.state.gyroConnected,
-      });
+      this._emitThrow();
     }
+  }
+
+  _emitThrow() {
+    const imu = this.state.imu;
+    const usedGyro = this.state.gyroConnected && this._samples.length > 0;
+
+    if (!usedGyro) {
+      this._emit('throw', {
+        speed: 0.7,
+        spin: this.state.right.x * 0.8,
+        aimDelta: this.state.right.x * 0.16,
+        releasePitch: 0.05,
+        loft: 0,
+        droppedBehind: false,
+        peakSwingDps: 0,
+        usedGyro: false,
+      });
+      return;
+    }
+
+    // Analyze last 240ms of the swing right up to release!
+    let peakFwdDps = 0;
+    let peakTotalDps = 0;
+    let peakAccel = 1.0;
+    let rollRateSum = 0;
+    let yawRateSum = 0;
+
+    // Look especially at the final 160ms for release timing, and full 240ms for peak forward whip
+    const last = this._samples[this._samples.length - 1];
+    for (const s of this._samples) {
+      // Forward bowling swing produces positive gx (arm swinging down->forward->up)
+      if (s.gx > peakFwdDps) peakFwdDps = s.gx;
+      const tot = Math.hypot(s.gx, s.gy, s.gz);
+      if (tot > peakTotalDps) peakTotalDps = tot;
+      if (s.amag > peakAccel) peakAccel = s.amag;
+    }
+    const recent = this._samples.slice(-Math.min(25, this._samples.length));
+    for (const s of recent) {
+      rollRateSum += s.gz;
+      yawRateSum += s.gy;
+    }
+    const avgRollRate = rollRateSum / recent.length;
+    const avgYawRate = yawRateSum / recent.length;
+
+    const releasePitch = last.pitch;
+    const releaseRoll = last.roll;
+
+    // Classic Wii Sports check: released while swinging backward behind yourself!
+    const droppedBehind = releasePitch < -0.95 && peakFwdDps < 45;
+
+    // Speed 0..1 driven directly by forward swing velocity + centrifugal acceleration!
+    // Gentle roll ~90°/s -> 0.25; crisp Wii swing ~280°/s -> 0.72; power strike ~460°/s -> 1.0!
+    const effectiveSwing = Math.max(peakFwdDps, peakTotalDps * 0.55);
+    const swingTerm = Math.max(0, (effectiveSwing - 25) / 410);
+    const accelTerm = Math.max(0, (peakAccel - 1.15) * 0.22);
+    const backswingBonus = Math.min(0.15, imu.backswingDepth * 0.15);
+    const speed = Math.min(1.0, Math.max(0.12, swingTerm + accelTerm + backswingBonus));
+
+    // Hook / Spin (-1 = strong curve LEFT, +1 = strong curve RIGHT)
+    // Combines wrist roll angle at release + active wrist snap twist rate!
+    const spinFromAngle = -releaseRoll * 0.85;
+    const spinFromTwist = -avgRollRate / 280;
+    const spin = Math.max(-1.0, Math.min(1.0, spinFromAngle + spinFromTwist));
+
+    // Direction delta from wrist yaw at release + sideward swing pull
+    const aimDelta = Math.max(-0.32, Math.min(0.32, -last.yaw * 0.45 - (avgYawRate / 950)));
+
+    // Loft (releasing late with arm tilted high -> ball launches slightly upward & bounces!)
+    const loft = releasePitch > 0.32 ? Math.min(1.0, (releasePitch - 0.32) / 0.75) : 0;
+
+    this._emit('throw', {
+      speed,
+      spin,
+      aimDelta,
+      releasePitch,
+      loft,
+      droppedBehind,
+      peakSwingDps: effectiveSwing,
+      peakAccelG: peakAccel,
+      usedGyro: true,
+    });
   }
 
   _updateHz() {
